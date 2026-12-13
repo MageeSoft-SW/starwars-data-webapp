@@ -2,7 +2,7 @@
 
 **Decision:** [ADR-016](../adr/016-public-mcp-server-for-external-agents.md) · **Spec:** [specs/049](../../specs/049-mcp-server-external-agents/spec.md) · **Contracts:** [tools](../../specs/049-mcp-server-external-agents/contracts/mcp-tools.md), [HTTP](../../specs/049-mcp-server-external-agents/contracts/http.md)
 
-`StarWarsData.McpServer` (Aspire resource `mcpserver`) serves the agents' 11 read-only data tools at `POST /mcp`. It speaks MCP 2026-07-28 statelessly and still answers legacy `initialize`.
+`StarWarsData.McpServer` (Aspire resource `mcpserver`, image `ghcr.io/mageesoft-sw/starwars-data/mcpserver` — the org namespace, because the workflow token cannot create packages under `pjmagee/`) serves the agents' 11 read-only data tools at `POST /mcp`. It speaks MCP 2026-07-28 statelessly and still answers legacy `initialize`.
 
 **There is no anonymous access.** Every request needs an owner-issued API key. Requests arriving through Cloudflare also need a Cloudflare Access service token.
 
@@ -13,7 +13,7 @@ All of these come from the deploy host's `.env`, filled from 1Password. None of 
 | Variable | Used by | Required | Purpose |
 | --- | --- | --- | --- |
 | `MCP_KEY_PEPPER` | mcpserver (and Admin, once the key page ships) | yes — compose refuses to start | HMAC pepper for key hashes. Changing it invalidates every key. |
-| `MCP_INTERNAL_NETWORK` | mcpserver | for on-host clients | CIDR of the `swdata-mcp` Docker network, e.g. `172.31.249.0/24`. Callers from it skip the Access check; the key is still required. |
+| `MCP_INTERNAL_NETWORK` | mcpserver | for on-host clients | CIDR of the `swdata-mcp` Docker network, e.g. `172.16.49.0/24`. Callers from it skip the Access check; the key is still required. |
 | `MCP_CF_ACCESS_TEAM_DOMAIN` | mcpserver | for the public route | e.g. `myteam.cloudflareaccess.com` |
 | `MCP_CF_ACCESS_AUD` | mcpserver | for the public route | AUD tag of the Access application on `/mcp` |
 | `INTERNAL_API_TOKEN` | apiservice, frontend | yes | [ADR-017](../adr/017-internal-api-service-token.md) service token (not used by mcpserver) |
@@ -36,7 +36,7 @@ A client row can override the per-client limits.
 
 ```bash
 # Network shared with on-host MCP clients. A fixed subnet lets MCP_INTERNAL_NETWORK match it.
-docker network create --subnet 172.31.249.0/24 swdata-mcp
+docker network create --subnet 172.16.49.0/24 swdata-mcp
 ```
 
 The generated compose attaches `mcpserver` to `swdata-mcp`, declared as external, and publishes **no host port**. Attach the OpenClaw gateway container to the same network in its own compose:

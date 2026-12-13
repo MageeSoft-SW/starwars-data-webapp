@@ -274,7 +274,12 @@ apiService.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 admin.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 frontend.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 mongoDbMigrations.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
-mcpServer.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
+
+// The repo moved to the MageeSoft-SW org, whose GITHUB_TOKEN can push to the four packages that
+// already exist under pjmagee/ but cannot CREATE a new package there ("installation does not
+// exist"). New images therefore live in the org namespace, which the workflow token can create.
+var orgRegistry = builder.AddContainerRegistry("ghcr-org", "ghcr.io", "mageesoft-sw/starwars-data");
+mcpServer.WithContainerRegistry(orgRegistry).WithRemoteImageTag(imageTag);
 #pragma warning restore ASPIRECOMPUTE003, ASPIREPIPELINES003
 
 builder
