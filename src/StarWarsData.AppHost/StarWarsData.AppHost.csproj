@@ -27,5 +27,6 @@
     <ProjectReference Include="../StarWarsData.Admin/StarWarsData.Admin.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../StarWarsData.ApiService/StarWarsData.ApiService.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../StarWarsData.Frontend/StarWarsData.Frontend.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../StarWarsData.McpServer/StarWarsData.McpServer.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

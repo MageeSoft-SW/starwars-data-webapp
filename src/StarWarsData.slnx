@@ -8,6 +8,7 @@
   <Project Path="StarWarsData.ApiService/StarWarsData.ApiService.csproj" />
   <Project Path="StarWarsData.AppHost/StarWarsData.AppHost.csproj" />
   <Project Path="StarWarsData.Frontend/StarWarsData.Frontend.csproj" />
+  <Project Path="StarWarsData.McpServer/StarWarsData.McpServer.csproj" />
   <Project Path="StarWarsData.Models/StarWarsData.Models.csproj" />
   <Project Path="StarWarsData.ServiceDefaults/StarWarsData.ServiceDefaults.csproj" />
   <Project Path="StarWarsData.Services/StarWarsData.Services.csproj" />

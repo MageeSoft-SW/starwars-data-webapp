@@ -256,6 +256,16 @@ var frontend = builder
     .WithReference(apiService)
     .WaitFor(apiService);
 
+// MCP server for external agents (spec 049, ADR-016): the agents' read-only data tools over stateless
+// MCP at /mcp, per-client API keys. Uses the OpenAI key for embeddings only (semantic_search) — no chat
+// model. Never calls ApiService. In compose it has no host port; see ConfigureComposeFile below.
+var mcpServer = builder
+    .AddLegacyProject<StarWarsData_McpServer>("mcpserver")
+    .WithEnvironment("Settings__OpenAiKey", openApi)
+    .WithEnvironment("Settings__DatabaseName", starwarsDb)
+    .WithReference(mongo)
+    .WaitFor(mongo);
+
 // Container registry + remote tag APIs are still experimental in Aspire 17 (ASPIRECOMPUTE003, ASPIREPIPELINES003).
 #pragma warning disable ASPIRECOMPUTE003, ASPIREPIPELINES003
 var registry = builder.AddContainerRegistry("ghcr", "ghcr.io", "pjmagee/starwars-data");
@@ -264,6 +274,7 @@ apiService.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 admin.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 frontend.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 mongoDbMigrations.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
+mcpServer.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 #pragma warning restore ASPIRECOMPUTE003, ASPIREPIPELINES003
 
 builder
@@ -324,6 +335,25 @@ builder
                     service.Ports = ["${ADMIN_HOST_PORT:-9082}:${ADMIN_PORT}"];
                     service.Labels["net.unraid.docker.icon"] = "https://raw.githubusercontent.com/pjmagee/starwars-data/main/.github/icons/api.png";
                     service.Labels["net.unraid.docker.webui"] = "http://[IP]:[PORT:${ADMIN_PORT}]";
+                    break;
+                case "mcpserver":
+                    // Spec 049: no host port. On-host agents (OpenClaw) reach it over the external Docker
+                    // network `swdata-mcp` (create once: `docker network create --subnet <cidr> swdata-mcp`)
+                    // as http://mcpserver:<MCPSERVER_PORT>/mcp; the public route is the Cloudflare Tunnel
+                    // (swdata.ai/mcp) behind a Cloudflare Access service-token policy.
+                    service.Environment ??= [];
+                    // McpRequestGuard classifies callers from the socket address + Cloudflare headers itself;
+                    // the Aspire default (trust X-Forwarded-For from any proxy) would let a header pick the path.
+                    service.Environment["ASPNETCORE_FORWARDEDHEADERS_ENABLED"] = "false";
+                    service.Environment["Settings__McpKeyPepper"] = ComposeSecrets.McpKeyPepper;
+                    // Subnet of swdata-mcp: callers from it skip the Cloudflare Access check (API key still required).
+                    service.Environment["Settings__McpInternalNetworks__0"] = "${MCP_INTERNAL_NETWORK:-}";
+                    service.Environment["Settings__McpCloudflareAccessTeamDomain"] = "${MCP_CF_ACCESS_TEAM_DOMAIN:-}";
+                    service.Environment["Settings__McpCloudflareAccessAud"] = "${MCP_CF_ACCESS_AUD:-}";
+                    service.Ports = [];
+                    service.Networks = [.. service.Networks ?? [], ComposeSecrets.McpNetwork];
+                    compose.Networks[ComposeSecrets.McpNetwork] = new() { Name = ComposeSecrets.McpNetwork, External = true };
+                    service.Labels["net.unraid.docker.icon"] = "https://raw.githubusercontent.com/pjmagee/starwars-data/main/.github/icons/api.png";
                     break;
                 case "starwars-dashboard":
                     // Dashboard is on the internal LAN only — never exposed via Cloudflare Tunnel —
@@ -390,4 +420,10 @@ static class ComposeSecrets
 {
     /// <summary>ADR-017 internal service token, shared by Frontend and ApiService. Required: compose refuses to start without it.</summary>
     public const string InternalApiToken = "${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN must be set (ADR-017)}";
+
+    /// <summary>Spec 049 pepper for MCP key hashes, shared by Admin (issues keys) and McpServer (verifies). Required.</summary>
+    public const string McpKeyPepper = "${MCP_KEY_PEPPER:?MCP_KEY_PEPPER must be set (spec 049)}";
+
+    /// <summary>External Docker network shared with on-host MCP clients (OpenClaw).</summary>
+    public const string McpNetwork = "swdata-mcp";
 }

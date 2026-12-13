@@ -7,7 +7,7 @@
     <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.28.0" />
     <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.28.0" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.0.1" />
-    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+    <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
     <PackageReference Include="MongoDB.Driver" Version="3.14.1" />
     <PackageReference Include="OpenAI" Version="2.15.0" />
     <PackageReference Include="OpenTelemetry.Api" Version="1.21.0" />
@@ -42,5 +42,6 @@
     <ProjectReference Include="..\StarWarsData.Services\StarWarsData.Services.csproj" />
     <ProjectReference Include="..\StarWarsData.Models\StarWarsData.Models.csproj" />
     <ProjectReference Include="..\StarWarsData.ApiService\StarWarsData.ApiService.csproj" />
+    <ProjectReference Include="..\StarWarsData.McpServer\StarWarsData.McpServer.csproj" />
   </ItemGroup>
 </Project>

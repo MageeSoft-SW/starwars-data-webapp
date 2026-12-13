@@ -71,6 +71,21 @@ public static class AgentToolCatalog
     }
 
     /// <summary>
+    /// The tool surface the MCP server exposes to external agents (spec 049, ADR-016): exactly the
+    /// Copilot's 11 shared data tools — same names, descriptions and schemas, so an MCP client and
+    /// swdata's own agents call identical code. Never the render_*, raw-pages, ontology or MongoDB
+    /// tools. <paramref name="filterContext"/> carries the calling client's default continuity
+    /// (none for most clients), applied with the ADR-013 clamp like a site filter.
+    /// </summary>
+    public static List<AITool> BuildMcpTools(
+        GraphRAGToolkit graphRAG,
+        KGAnalyticsToolkit kgAnalytics,
+        StarWarsWikiSearchProvider wikiSearchProvider,
+        JsonSerializerOptions serializerOptions,
+        IToolFilterContext filterContext
+    ) => BuildCopilotTools(graphRAG, kgAnalytics, wikiSearchProvider, serializerOptions, filterContext);
+
+    /// <summary>
     /// Adds the wiki keyword_search tool using the canonical name and production description.
     /// The search is restricted to the ambient continuity from <paramref name="filterContext"/>
     /// (none → no filter), like every other agent tool.

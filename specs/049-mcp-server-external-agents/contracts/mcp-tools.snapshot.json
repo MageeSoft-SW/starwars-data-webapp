@@ -1,0 +1,1911 @@
+[
+  {
+    "name": "count_by_year_range",
+    "description": "Count entities per year bucket for time-series charts. Without `semantic`, buckets by each\nentity's start year. With a lifecycle event — lifespan.end (deaths), lifespan.start\n(births), conflict.start, institutional.reorganized, publication.release … — buckets by\nthat dated event, and entityType becomes optional. An empty result lists the events that\nexist for the type.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "startYear": {
+          "description": "Start of the range. Year sort key: -19 = 19 BBY, 4 = 4 ABY; real-world dates use the CE year (2015).",
+          "type": "integer"
+        },
+        "endYear": {
+          "description": "End of the range.",
+          "type": "integer"
+        },
+        "entityType": {
+          "description": "Entity type, e.g. Battle, Character, Book. Required unless `semantic` is a full dimension.role.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "semantic": {
+          "description": "Dated event to count: dimension.role (lifespan.end) or a dimension (publication).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "bucket": {
+          "description": "Years per bucket: 1, 10, 100, … (default 1).",
+          "type": "integer",
+          "default": 1
+        },
+        "continuity": {
+          "description": "Omit: the site's continuity filter applies. Canon or Legends narrows an unfiltered site; a filtered site is never widened.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "startYear",
+        "endYear"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "year": {
+                "type": "integer"
+              },
+              "yearDisplay": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "year",
+              "yearDisplay",
+              "count"
+            ]
+          }
+        },
+        "total": {
+          "type": "integer"
+        },
+        "countedBy": {
+          "type": "string"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "suggestions": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "rows",
+        "total",
+        "countedBy"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "count_entities",
+    "description": "Count entities of a type grouped by one dimension — chart-ready rows from the knowledge\ngraph. `groupBy` is an infobox property (Gender, Alignment, Era, Outcome), a relationship\n(species, homeworld, affiliated_with, part_of_conflict — rows are then the linked entities), or\n\"type\" for the overall type distribution. The tool works out whether the field is stored\nas a property or as a relationship and which way the edges run; `groupedBy` reports it.\nTo count only the entities connected to one entity, add scopeEntityId + scopeLabel\n(species of Jedi Order members: entityType=Character, groupBy=species,\nscopeEntityId=<Jedi Order pageId>, scopeLabel=member_of).\nAn empty result lists the properties and relationship labels that do exist.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "groupBy": {
+          "description": "Property name, relationship label, or \"type\".",
+          "type": "string"
+        },
+        "entityType": {
+          "description": "Entity type being counted, e.g. Character, Battle, ForcePower. Required unless groupBy is \"type\" or a scope is given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "scopeEntityId": {
+          "description": "Optional: count only entities linked to this pageId.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "scopeLabel": {
+          "description": "Relationship linking the counted entities to scopeEntityId, e.g. member_of, affiliated_with, fought_in. Either direction.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "linkedType": {
+          "description": "Relationship grouping only: keep rows whose linked entity is of this type, e.g. Organization.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "limit": {
+          "description": "Max rows (default 20, max 50).",
+          "type": "integer",
+          "default": 20
+        },
+        "maxSources": {
+          "description": "Property grouping only: example entities returned per row for citations (default 3, max 10).",
+          "type": "integer",
+          "default": 3
+        },
+        "continuity": {
+          "description": "Omit: the site's continuity filter applies. Canon or Legends narrows an unfiltered site; a filtered site is never widened.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "groupBy"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "groupedBy": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "pageId": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "sources": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pageId": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "wikiUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pageId",
+                    "title",
+                    "wikiUrl"
+                  ]
+                },
+                "default": null
+              }
+            },
+            "required": [
+              "label",
+              "count"
+            ]
+          }
+        },
+        "total": {
+          "type": "integer"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "suggestions": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "groupedBy",
+        "rows",
+        "total"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "describe_schema",
+    "description": "What the knowledge graph contains — call it when unsure of a type, property or relationship\nname instead of guessing.\n  no arguments            entity types with counts, relationship labels by category, the\n                          dated-event vocabulary and the year/continuity conventions\n  entityType              its properties, dated fields and events, and the relationship\n                          labels actually present to and from it, with edge counts\n  entityType + relatedType the labels that connect the two types, with direction\n  labels                  meaning, reverse label and the type pairs each label connects\n  category                the labels in one category (family, military, political, …)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entityType": {
+          "description": "Entity type to describe, e.g. Battle.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "relatedType": {
+          "description": "Second type: list the labels connecting entityType and relatedType.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "labels": {
+          "description": "Relationship labels to explain, e.g. [\"member_of\", \"affiliated_with\"].",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default": null
+        },
+        "category": {
+          "description": "Label category to list, e.g. family.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "continuity": {
+          "description": "Omit: the site's continuity filter applies. Canon or Legends narrows an unfiltered site; a filtered site is never widened.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "entityTypes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ]
+          },
+          "default": null
+        },
+        "labelCategories": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "default": null
+        },
+        "datedEvents": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "label",
+              "count"
+            ]
+          },
+          "default": null
+        },
+        "entityType": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "type": {
+              "type": "string"
+            },
+            "properties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "datedFields": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "semantic": {
+                    "type": "string"
+                  },
+                  "calendar": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "semantic",
+                  "calendar"
+                ]
+              }
+            },
+            "datedEvents": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/datedEvents/items"
+              }
+            },
+            "outgoingRelationships": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "edges": {
+                    "type": "integer"
+                  },
+                  "reverse": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "category": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "infoboxField": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "label",
+                  "edges"
+                ]
+              }
+            },
+            "incomingRelationships": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/entityType/properties/outgoingRelationships/items"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "properties",
+            "datedFields",
+            "datedEvents",
+            "outgoingRelationships",
+            "incomingRelationships"
+          ],
+          "default": null
+        },
+        "connectingLabels": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "edges": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "label",
+              "from",
+              "to",
+              "edges"
+            ]
+          },
+          "default": null
+        },
+        "labels": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "edges": {
+                "type": "integer"
+              },
+              "connects": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "reverse": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "label",
+              "edges",
+              "connects"
+            ]
+          },
+          "default": null
+        },
+        "timelineCategories": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "conventions": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "find_entities_by_year",
+    "description": "List entities active in a year or year range, most-connected first, with the total number\nof matches. `semantic` says what the date means:\n  a dimension — lifespan (alive), conflict (being fought), institutional (in existence),\n  construction, creation, publication (released), usage;\n  or one lifecycle event as dimension.role — lifespan.end, conflict.start,\n  institutional.reorganized, publication.release … — which returns the dated event itself.\nOmit `semantic` to match on overall start/end years. A filter that matches nothing is\nretried more broadly and `note` says how.\nE.g. alive in 19 BBY: year=-19, type=Character, semantic=lifespan · books published in\n2015: year=2015, type=Book, semantic=publication.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "description": "Year, or start of the range. Year sort key: -19 = 19 BBY, 4 = 4 ABY; real-world dates use the CE year (2015).",
+          "type": "integer"
+        },
+        "type": {
+          "description": "Entity type, e.g. Character, Government, Battle, War, Book. Omit for all types.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "yearEnd": {
+          "description": "End of the range. Omit for a single year.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "semantic": {
+          "description": "Dimension (lifespan, conflict, institutional, construction, creation, publication, usage) or dimension.role (e.g. institutional.reorganized).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "continuity": {
+          "description": "Omit: the site's continuity filter applies. Canon or Legends narrows an unfiltered site; a filtered site is never widened.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "limit": {
+          "description": "Max results (default 20, max 50).",
+          "type": "integer",
+          "default": 20
+        }
+      },
+      "required": [
+        "year"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pageId": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "continuity": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "years": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "startYear": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "endYear": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "event": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "semantic": {
+                    "type": "string"
+                  },
+                  "year": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "calendar": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "semantic",
+                  "year",
+                  "text",
+                  "calendar"
+                ],
+                "default": null
+              },
+              "wikiUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "pageId",
+              "name",
+              "type"
+            ]
+          }
+        },
+        "totalMatches": {
+          "type": "integer"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "entities",
+        "totalMatches"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "get_entity_details",
+    "description": "Facts about known entities by pageId — batch up to 20 ids in one call. For each entity:\ninfobox `properties`; `timeline`, its dated lifecycle (semantic such as lifespan.start or\ninstitutional.reorganized, calendar, year, original text); and `relationshipCounts`, the\nnumber of edges per relationship label — these are the labels that exist for this entity.\n`enrichments` are evidence-backed additions by the Holocron agent, secondary to `properties`.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entityIds": {
+          "description": "PageIds of the entities (max 20), e.g. [452890, 452893].",
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "continuity": {
+          "description": "Omit to use the site's continuity filter. Both (or the other continuity) only when the question itself is about another continuity. Applies to relationshipCounts only.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "entityIds"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pageId": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "continuity": {
+                "type": "string"
+              },
+              "realm": {
+                "type": "string"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "startYear": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "endYear": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "timeline": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "semantic": {
+                      "type": "string"
+                    },
+                    "calendar": {
+                      "type": "string"
+                    },
+                    "year": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "semantic",
+                    "calendar",
+                    "year",
+                    "text"
+                  ]
+                }
+              },
+              "relationshipCounts": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "wikiUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "enrichments": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "fieldPath": {
+                      "type": "string"
+                    },
+                    "operation": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    },
+                    "claim": {
+                      "type": "string"
+                    },
+                    "evidenceCount": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "fieldPath",
+                    "operation",
+                    "value",
+                    "claim",
+                    "evidenceCount"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "pageId",
+              "name",
+              "type",
+              "continuity",
+              "realm",
+              "properties",
+              "startYear",
+              "endYear",
+              "timeline",
+              "relationshipCounts",
+              "wikiUrl",
+              "enrichments"
+            ]
+          }
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "entities"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "get_galaxy_year",
+    "description": "Galaxy-map snapshot for one year: era, territory control by region, and the events placed\non the map (already limited to the site's continuity). If there is no snapshot for the\nyear, returns the nearest years that have one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "description": "Year sort key: -19 = 19 BBY, 4 = 4 ABY; real-world dates use the CE year (2015).",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "year"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "yearDisplay": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "era": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "eraDescription": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "territoryControl": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "region": {
+                "type": "string"
+              },
+              "factions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "faction": {
+                      "type": "string"
+                    },
+                    "control": {
+                      "type": "string"
+                    },
+                    "contested": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "faction",
+                    "control",
+                    "contested"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "region",
+              "factions"
+            ]
+          }
+        },
+        "eventsOnMap": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "lens": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "place": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "outcome": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wikiUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "continuity": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "lens",
+              "place",
+              "outcome",
+              "wikiUrl",
+              "continuity"
+            ]
+          }
+        },
+        "totalEvents": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "nearestYears": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "year",
+        "yearDisplay",
+        "era",
+        "eraDescription",
+        "territoryControl",
+        "eventsOnMap",
+        "totalEvents"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "get_relationships",
+    "description": "Relationships of one entity, read from that entity's side (an inbound edge is returned\nunder its reverse label, e.g. apprentices appear as master_of). Modes:\n  direct  (default) neighbours grouped by label, plus `labelCounts` for every label the\n          entity has. Narrow with `labels` or one `category`.\n  lineage follow ONE label hop by hop: labels=[\"apprentice_of\"] gives the chain of\n          masters, [\"master_of\"] the apprentices, [\"child_of\"] ancestors, [\"followed_by\"]\n          what came next.\n  network every entity within maxDepth hops (1–3), optionally only via `labels`.\n  path    the shortest connection to `targetEntityId` (up to 4 hops) as ordered steps;\n          `labels` / `viaType` constrain it (viaType=\"Character\": through people only).\nIf a filter matches nothing, the tool returns what the entity does have and says so in `note`.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entityId": {
+          "description": "PageId of the entity.",
+          "type": "integer"
+        },
+        "mode": {
+          "description": "direct, lineage, network or path. Default direct.",
+          "type": "string",
+          "default": "direct"
+        },
+        "labels": {
+          "description": "Relationship labels to keep, e.g. [\"parent_of\", \"sibling_of\"]. Forward or reverse form. Lineage mode uses the first.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default": null
+        },
+        "category": {
+          "description": "direct mode: one label category instead of labels — family, mentorship, military, political, location, biological, …",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "targetEntityId": {
+          "description": "path mode: pageId of the entity to connect to.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "maxDepth": {
+          "description": "lineage: hops to follow (default 5, max 10). network: 1–3 (default 2). path: max path length (default 3, max 4).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "yearFrom": {
+          "description": "network/path: only edges active from this year on. Year sort key: -19 = 19 BBY, 4 = 4 ABY; real-world dates use the CE year (2015).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "yearTo": {
+          "description": "network/path: only edges active up to this year.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "continuity": {
+          "description": "Omit: the site's continuity filter applies. Canon or Legends narrows an unfiltered site; a filtered site is never widened.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "limit": {
+          "description": "direct mode: max neighbours returned (default 40, max 100).",
+          "type": "integer",
+          "default": 40
+        },
+        "viaType": {
+          "description": "path mode: every step must connect two entities of this type, e.g. Character.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "entityId"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "entityId": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "entityName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "entityWikiUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "relationships": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pageId": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "fromYear": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "toYear": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "wikiUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "pageId",
+                "name",
+                "type"
+              ]
+            }
+          },
+          "default": null
+        },
+        "labelCounts": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "default": null
+        },
+        "chain": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "hop": {
+                "type": "integer"
+              },
+              "fromId": {
+                "type": "integer"
+              },
+              "fromName": {
+                "type": "string"
+              },
+              "fromType": {
+                "type": "string"
+              },
+              "toId": {
+                "type": "integer"
+              },
+              "toName": {
+                "type": "string"
+              },
+              "toType": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "hop",
+              "fromId",
+              "fromName",
+              "fromType",
+              "toId",
+              "toName",
+              "toType",
+              "label"
+            ]
+          },
+          "default": null
+        },
+        "nodes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "pageId": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pageId",
+              "name",
+              "type"
+            ]
+          },
+          "default": null
+        },
+        "edges": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "integer"
+              },
+              "to": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "label"
+            ]
+          },
+          "default": null
+        },
+        "connected": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "path": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "fromId": {
+                "type": "integer"
+              },
+              "fromName": {
+                "type": "string"
+              },
+              "fromType": {
+                "type": "string"
+              },
+              "toId": {
+                "type": "integer"
+              },
+              "toName": {
+                "type": "string"
+              },
+              "toType": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fromId",
+              "fromName",
+              "fromType",
+              "toId",
+              "toName",
+              "toType",
+              "label",
+              "evidence"
+            ]
+          },
+          "default": null
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "constraintMet": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "entityId",
+        "mode",
+        "total"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "keyword_search",
+    "description": "Full-text keyword search over wiki article titles and text. Use for exact phrases, quotes\nand terms that are not entity names. To find an entity use search_entities; for meaning\n(why / how) use semantic_search.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "markdown": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "markdown"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "search_entities",
+    "description": "Resolve entity names to knowledge-graph entities. Returns ranked candidates per name, best\nfirst, each with pageId, type, continuity, years and a one-line `about` that tells\nsame-named entities apart. Ranking: exact name, then alias, then the name without a title\nor qualifier (\"Count Dooku\" finds Dooku), then prefix and word matches — ties broken by how\nconnected the entity is. Pass every name you need in ONE call, then use the pageIds with the\nother tools. A `note` explains any fallback (type ignored, result from another continuity).\nA Family match also lists `members` — the people to root a family tree on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "names": {
+          "description": "Entity names as the user wrote them, e.g. [\"Count Dooku\", \"Jedi Order\"]. Up to 8.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "type": {
+          "description": "Optional entity type to prefer, e.g. Character, CelestialBody, Organization, Battle. Dropped with a note if it matches nothing.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "continuity": {
+          "description": "Omit to use the site's continuity filter. Both (or the other continuity) only when the question itself is about another continuity.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "limit": {
+          "description": "Candidates per name (default 5, max 10).",
+          "type": "integer",
+          "default": 5
+        }
+      },
+      "required": [
+        "names"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "matches": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pageId": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "continuity": {
+                      "type": "string"
+                    },
+                    "match": {
+                      "type": "string"
+                    },
+                    "about": {
+                      "type": "string"
+                    },
+                    "startYear": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "endYear": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "wikiUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "members": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "pageId": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "continuity": {
+                            "type": "string"
+                          },
+                          "kinshipLinks": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "pageId",
+                          "name",
+                          "continuity",
+                          "kinshipLinks"
+                        ]
+                      },
+                      "default": null
+                    }
+                  },
+                  "required": [
+                    "pageId",
+                    "name",
+                    "type",
+                    "continuity",
+                    "match",
+                    "about",
+                    "startYear",
+                    "endYear",
+                    "wikiUrl"
+                  ]
+                }
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "name",
+              "matches"
+            ]
+          }
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "results"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "semantic_search",
+    "description": "Search wiki article passages by meaning. Use for why / how / motivation / aftermath / lore\nquestions that structured facts cannot answer. Returns passages with title, pageId, wikiUrl\nand a section link. One broad query covers a topic — rewording the same question returns\nthe same passages.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "Natural-language query, e.g. \"aftermath of the Battle of Endor\".",
+          "type": "string"
+        },
+        "type": {
+          "description": "Optional entity type of the source article, e.g. Character, Battle.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "continuity": {
+          "description": "Omit: the site's continuity filter applies. Canon or Legends narrows an unfiltered site; a filtered site is never widened.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "limit": {
+          "description": "Max passages (default 5, max 10).",
+          "type": "integer",
+          "default": 5
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pageId": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              },
+              "heading": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "continuity": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "score": {
+                "type": "number"
+              },
+              "wikiUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sectionUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pageId",
+              "title",
+              "heading",
+              "type",
+              "continuity",
+              "score",
+              "wikiUrl",
+              "sectionUrl",
+              "text"
+            ]
+          }
+        },
+        "totalResults": {
+          "type": "integer"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "query",
+        "results",
+        "totalResults"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "top_connected_entities",
+    "description": "Rank individual entities by how many relationships they have (both directions). Optionally\nonly entities of one type and/or only one relationship label — e.g. most connected\ncharacters; wars with the most battles (entityType=War, label=part_of_conflict).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entityType": {
+          "description": "Entity type to rank, e.g. Character. Omit for all types.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "Relationship label to count, e.g. part_of_conflict. Omit for all relationships.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "limit": {
+          "description": "Max rows (default 20, max 50).",
+          "type": "integer",
+          "default": 20
+        },
+        "continuity": {
+          "description": "Omit: the site's continuity filter applies. Canon or Legends narrows an unfiltered site; a filtered site is never widened.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "pageId": {
+                "type": "integer"
+              },
+              "type": {
+                "type": "string"
+              },
+              "connections": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name",
+              "pageId",
+              "type",
+              "connections"
+            ]
+          }
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "rows"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    }
+  }
+]

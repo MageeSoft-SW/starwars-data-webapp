@@ -36,9 +36,9 @@ description: "Task list for spec 049 — MCP server for external agents"
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Bump `ModelContextProtocol` 2.4.0 → 2.4.1 in `src/StarWarsData.ApiService/StarWarsData.ApiService.csproj`, `src/StarWarsData.Services/StarWarsData.Services.csproj` and `src/StarWarsData.Tests/StarWarsData.Tests.csproj`.
-- [ ] T002 Create `src/StarWarsData.McpServer/StarWarsData.McpServer.csproj` (Microsoft.NET.Sdk.Web; references Services, Models and ServiceDefaults; `ModelContextProtocol.AspNetCore` 2.4.1). Add it to `src/StarWarsData.slnx`, and add a `ProjectReference` from `src/StarWarsData.Tests/StarWarsData.Tests.csproj`.
-- [ ] T003 Run `dotnet restore src/StarWarsData.slnx --force`. Confirm zero NU1902/NU1903 warnings, and that `ModelContextProtocol.AspNetCore` 2.4.1 exposes the API names in research.md §2. Update research.md if any name differs.
+- [x] T001 Bump `ModelContextProtocol` 2.4.0 → 2.4.1 in `src/StarWarsData.ApiService/StarWarsData.ApiService.csproj`, `src/StarWarsData.Services/StarWarsData.Services.csproj` and `src/StarWarsData.Tests/StarWarsData.Tests.csproj`.
+- [x] T002 Create `src/StarWarsData.McpServer/StarWarsData.McpServer.csproj` (Microsoft.NET.Sdk.Web; references Services, Models and ServiceDefaults; `ModelContextProtocol.AspNetCore` 2.4.1). Add it to `src/StarWarsData.slnx`, and add a `ProjectReference` from `src/StarWarsData.Tests/StarWarsData.Tests.csproj`.
+- [x] T003 Run `dotnet restore src/StarWarsData.slnx --force`. Confirm zero NU1902/NU1903 warnings, and that `ModelContextProtocol.AspNetCore` 2.4.1 exposes the API names in research.md §2. Update research.md if any name differs.
 
 ---
 
@@ -53,9 +53,9 @@ description: "Task list for spec 049 — MCP server for external agents"
   - `McpCloudflareAccessTeamDomain`, `McpCloudflareAccessAud`.
 
   Also add `Collections.McpClients = "admin.mcp_clients"` and `Collections.McpAudit = "admin.mcp_audit"`.
-- [ ] T005 [P] Add migration `src/StarWarsData.MongoDbMigrations/migrations/0026-create-mcp-clients-and-audit.js`. It creates both collections and the indexes in data-model.md, idempotently: TTL on `admin.mcp_audit.expiresAt`, unique `keyId`, plus the query indexes.
-- [ ] T006 [P] Add `AgentToolCatalog.BuildMcpTools(graphRAG, kgAnalytics, wikiSearchProvider, serializerOptions, filterContext)` in `src/StarWarsData.Services/AI/AgentToolCatalog.cs`. It returns exactly the `BuildCopilotTools` set. Extend `src/StarWarsData.Tests/Unit/AgentToolCatalogTests.cs`: the MCP set equals the Copilot set by name and schema, and contains no excluded tools.
-- [ ] T007 [P] Add the meter `StarWarsData.Mcp` in `src/StarWarsData.ServiceDefaults/Extensions.cs` (`AddMeter`).
+- [x] T005 [P] Add migration `src/StarWarsData.MongoDbMigrations/migrations/0026-create-mcp-clients-and-audit.js`. It creates both collections and the indexes in data-model.md, idempotently: TTL on `admin.mcp_audit.expiresAt`, unique `keyId`, plus the query indexes.
+- [x] T006 [P] Add `AgentToolCatalog.BuildMcpTools(graphRAG, kgAnalytics, wikiSearchProvider, serializerOptions, filterContext)` in `src/StarWarsData.Services/AI/AgentToolCatalog.cs`. It returns exactly the `BuildCopilotTools` set. Extend `src/StarWarsData.Tests/Unit/AgentToolCatalogTests.cs`: the MCP set equals the Copilot set by name and schema, and contains no excluded tools.
+- [x] T007 [P] Add the meter `StarWarsData.Mcp` in `src/StarWarsData.ServiceDefaults/Extensions.cs` (`AddMeter`).
 
 **Checkpoint**: the solution builds and the Unit tier passes.
 
@@ -101,31 +101,31 @@ description: "Task list for spec 049 — MCP server for external agents"
 
 ### Tests for User Story 1
 
-- [ ] T015 [P] [US1] `src/StarWarsData.Tests/Unit/McpProtocolTests.cs`:
+- [x] T015 [P] [US1] `src/StarWarsData.Tests/Unit/McpProtocolTests.cs`:
   - `server/discover` returns `serverInfo.name == "swdata"` and the tools capability;
   - a legacy `initialize` followed by `tools/list` works;
   - no `Mcp-Session-Id` header;
   - GET `/mcp` → 405.
 
   This uses a test auth scheme that admits a fixed client.
-- [ ] T016 [P] [US1] `src/StarWarsData.Tests/Unit/McpToolContractTests.cs`:
+- [x] T016 [P] [US1] `src/StarWarsData.Tests/Unit/McpToolContractTests.cs`:
   - `tools/list` (all scopes) equals `BuildMcpTools` by name, description and input schema;
   - every tool has `readOnlyHint`, `idempotentHint` and `!destructiveHint` and `!openWorldHint`;
   - the result equals the committed snapshot `specs/049-mcp-server-external-agents/contracts/mcp-tools.snapshot.json`, with an env var to regenerate it.
 
 ### Implementation for User Story 1
 
-- [ ] T017 [US1] `src/StarWarsData.McpServer/McpClientToolFilterContext.cs`: an `IToolFilterContext` whose `Continuity` comes from the current user's `default_continuity` claim via `IHttpContextAccessor`; `Realm` is null.
-- [ ] T018 [US1] `src/StarWarsData.McpServer/McpToolRegistration.cs`:
+- [x] T017 [US1] `src/StarWarsData.McpServer/McpClientToolFilterContext.cs`: an `IToolFilterContext` whose `Continuity` comes from the current user's `default_continuity` claim via `IHttpContextAccessor`; `Realm` is null.
+- [x] T018 [US1] `src/StarWarsData.McpServer/McpToolRegistration.cs`:
   - builds the singleton toolkits the way `CopilotAgent.Build` does (GraphRAGToolkit, KGAnalyticsToolkit with `includeTimelineCategories: false`, StarWarsWikiSearchProvider), using `McpClientToolFilterContext`;
   - converts them with `McpServerTool.Create(fn, ReadOnly/Idempotent/!Destructive/!OpenWorld/UseStructuredContent)`;
   - `McpInstructions.Text` per contracts/mcp-tools.md.
-- [ ] T019 [US1] `src/StarWarsData.McpServer/Program.cs`:
+- [x] T019 [US1] `src/StarWarsData.McpServer/Program.cs`:
   - ServiceDefaults; Mongo client; `KnowledgeGraphQueryService`, `SemanticSearchService` and the embedding generator, registered the way `Services/HostingExtensions.cs` does it;
   - `AddMcpServer` with ServerInfo and instructions;
   - `WithHttpTransport(Stateless)`;
   - `MapMcp("/mcp").RequireAuthorization("mcp")`.
-- [ ] T020 [US1] Register the `mcpserver` resource in `src/StarWarsData.AppHost/Program.cs` and `src/StarWarsData.AppHost/StarWarsData.AppHost.csproj`:
+- [x] T020 [US1] Register the `mcpserver` resource in `src/StarWarsData.AppHost/Program.cs` and `src/StarWarsData.AppHost/StarWarsData.AppHost.csproj`:
   - references: mongo, the OpenAI key and the DB name;
   - registry tag;
   - compose: no `ports`, `networks: [default, swdata-mcp]` with `swdata-mcp` declared external, and an Unraid icon label.
@@ -142,7 +142,7 @@ description: "Task list for spec 049 — MCP server for external agents"
 
 ### Tests for User Story 2
 
-- [ ] T021 [P] [US2] `src/StarWarsData.Tests/Unit/McpAuthTests.cs`, with an in-memory `IMcpClientStore` fake and spy embedding and Mongo dependencies:
+- [x] T021 [P] [US2] `src/StarWarsData.Tests/Unit/McpAuthTests.cs`, with an in-memory `IMcpClientStore` fake and spy embedding and Mongo dependencies:
   - no key → 401 with `WWW-Authenticate: Bearer`;
   - a malformed, wrong-secret, expired or revoked key → 401 with an empty body;
   - a valid key → 200;
@@ -151,22 +151,22 @@ description: "Task list for spec 049 — MCP server for external agents"
   - a body over 64 KB → 413;
   - 21 failures from one IP → 429;
   - spies record zero calls on every refusal.
-- [ ] T022 [P] [US2] Scope tests in `McpAuthTests.cs`: a kg-only key's `tools/list` omits `semantic_search`, and calling it gets `insufficient_scope`.
+- [x] T022 [P] [US2] Scope tests in `McpAuthTests.cs`: a kg-only key's `tools/list` omits `semantic_search`, and calling it gets `insufficient_scope`.
 
 ### Implementation for User Story 2
 
-- [ ] T023 [P] [US2] `src/StarWarsData.McpServer/Auth/McpApiKey.cs`: key format parse and generate, and `Hash(pepper, secret)` (HMAC-SHA256, base64), with a fixed-time compare. Place it in `src/StarWarsData.Services/Mcp/` instead if the Admin app needs it (it does, T032), and reference it from both.
-- [ ] T024 [P] [US2] `src/StarWarsData.Services/Mcp/McpClientRecord.cs` and `McpClientStore.cs`: the `admin.mcp_clients` model, lookup by `keyId` with a 60 s `IMemoryCache`, and `lastUsedAt` written at most once a minute.
-- [ ] T025 [US2] `src/StarWarsData.McpServer/Auth/McpApiKeyAuthenticationHandler.cs`: scheme `McpApiKey`, claims `client_id`, `scope`, `default_continuity` and `mcp_path`, 401 with `WWW-Authenticate: Bearer`.
-- [ ] T026 [US2] `src/StarWarsData.McpServer/Auth/McpRequestGuards.cs`:
+- [x] T023 [P] [US2] `src/StarWarsData.McpServer/Auth/McpApiKey.cs`: key format parse and generate, and `Hash(pepper, secret)` (HMAC-SHA256, base64), with a fixed-time compare. Place it in `src/StarWarsData.Services/Mcp/` instead if the Admin app needs it (it does, T032), and reference it from both.
+- [x] T024 [P] [US2] `src/StarWarsData.Services/Mcp/McpClientRecord.cs` and `McpClientStore.cs`: the `admin.mcp_clients` model, lookup by `keyId` with a 60 s `IMemoryCache`, and `lastUsedAt` written at most once a minute.
+- [x] T025 [US2] `src/StarWarsData.McpServer/Auth/McpApiKeyAuthenticationHandler.cs`: scheme `McpApiKey`, claims `client_id`, `scope`, `default_continuity` and `mcp_path`, 401 with `WWW-Authenticate: Bearer`.
+- [x] T026 [US2] `src/StarWarsData.McpServer/Auth/McpRequestGuards.cs`:
   - forwarded-headers trust;
   - internal/public path classification from `McpInternalNetworks`;
   - the pre-auth failure limiter per IP;
   - the Origin allowlist;
   - the 64 KB body limit;
   - the Cloudflare Access JWT check on the public path (JWKS from `https://<team>/cdn-cgi/access/certs`, audience `McpCloudflareAccessAud`).
-- [ ] T027 [US2] `src/StarWarsData.McpServer/Filters/ScopeToolFilters.cs`: a `ListToolsFilters` entry that removes tools outside the scopes, and a `CallToolFilters` entry that refuses them. Tool to scope: `semantic_search` → `swdata:search.semantic`, everything else → `swdata:kg.read`.
-- [ ] T028 [US2] Wire authentication, the guards and the filters in `src/StarWarsData.McpServer/Program.cs`. Redact the `Authorization` and `Cf-Access-*` headers in HTTP logging.
+- [x] T027 [US2] `src/StarWarsData.McpServer/Filters/ScopeToolFilters.cs`: a `ListToolsFilters` entry that removes tools outside the scopes, and a `CallToolFilters` entry that refuses them. Tool to scope: `semantic_search` → `swdata:search.semantic`, everything else → `swdata:kg.read`.
+- [x] T028 [US2] Wire authentication, the guards and the filters in `src/StarWarsData.McpServer/Program.cs`. Redact the `Authorization` and `Cf-Access-*` headers in HTTP logging.
 
 **Checkpoint**: the endpoint is safe to expose.
 
@@ -180,18 +180,18 @@ description: "Task list for spec 049 — MCP server for external agents"
 
 ### Tests for User Story 3
 
-- [ ] T029 [P] [US3] `src/StarWarsData.Tests/Unit/McpLimitsTests.cs`:
+- [x] T029 [P] [US3] `src/StarWarsData.Tests/Unit/McpLimitsTests.cs`:
   - the 61st call in a minute → 429 with `Retry-After`;
   - the 201st `semantic_search` → `semantic_search_paused` (client) while other tools still work;
   - the global cap → `scope: "global"`;
   - an embedding failure is not counted.
-- [ ] T030 [P] [US3] `src/StarWarsData.Tests/Unit/McpAuditPrivacyTests.cs`:
+- [x] T030 [P] [US3] `src/StarWarsData.Tests/Unit/McpAuditPrivacyTests.cs`:
   - a canary query string appears in no field of the captured audit row;
   - the row has argument names, kinds and lengths, plus outcome and duration.
 
 ### Implementation for User Story 3
 
-- [ ] T031 [US3] `src/StarWarsData.McpServer/Filters/` holds the call-time controls:
+- [x] T031 [US3] `src/StarWarsData.McpServer/Filters/` holds the call-time controls:
   - `ClientRateLimits`: a token bucket per minute and a fixed window per day, partitioned by `client_id`, honouring record overrides;
   - `SemanticCapFilter`: per-client and global daily counters, with the global count rebuilt at startup from today's audit rows;
   - `TimeoutAndSizeFilter`: 15 s and 256 KB, truncated with a note;
@@ -213,7 +213,7 @@ description: "Task list for spec 049 — MCP server for external agents"
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T034 [P] `src/StarWarsData.Tests/Integration/McpServerToolsIntegrationTests.cs`: the Mongo Testcontainer is seeded with a handful of `kg.nodes` and `kg.edges`; the SDK `McpClient` with `HttpClientTransport` calls each KG tool; the migration `0026` indexes exist.
+- [x] T034 [P] `src/StarWarsData.Tests/Integration/McpServerToolsIntegrationTests.cs`: the Mongo Testcontainer is seeded with a handful of `kg.nodes` and `kg.edges`; the SDK `McpClient` with `HttpClientTransport` calls each KG tool; the migration `0026` indexes exist.
 - [ ] T035 [P] `eng/docs/mcp-server.md` operator guide, built from quickstart.md: issue and rotate a key, run locally, connect OpenClaw, set up Cloudflare.
 - [ ] T036 [P] `eng/diagrams/model.c4` and `views.c4`: the `mcpServer` webapp in `unraid.swdata`, an `openclaw` external system, `cloudflare` → `mcpServer` "Proxies swdata.ai/mcp (Access service token)", and `mcpServer` → `mongodb` / `openai` edges. Validate with the LikeC4 CLI.
 - [ ] T037 Apply [constitution-amendment.md](constitution-amendment.md) to `.specify/memory/constitution.md`, add the CLAUDE.md Authoritative References rows, and set ADR-001 to `Superseded` and ADR-016 and ADR-017 to `Accepted` (adr-design-docs schema).

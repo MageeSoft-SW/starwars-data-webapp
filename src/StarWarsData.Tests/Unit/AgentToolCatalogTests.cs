@@ -9,6 +9,7 @@ using StarWarsData.Models;
 using StarWarsData.Services;
 using StarWarsData.Services.AI;
 using StarWarsData.Services.AI.Agents;
+using StarWarsData.Services.AI.RequestContext;
 
 namespace StarWarsData.Tests.Unit;
 
@@ -141,6 +142,31 @@ public partial class AgentToolCatalogTests
         var (_, copilot) = BuildCatalogs();
         CollectionAssert.AreEquivalent(SharedDataTools, copilot.Select(t => t.Name).ToList());
         Assert.AreEqual(11, copilot.Count, "was 30 before the spec-046 consolidation");
+    }
+
+    [TestMethod]
+    public void Mcp_ExposesExactlyTheCopilotTools_WithIdenticalSchemas()
+    {
+        // Spec 049 / ADR-016: the external MCP surface is the Copilot's shared data tools — same
+        // names, descriptions and parameter schemas — and never a render, raw-pages or MongoDB tool.
+        var (ask, copilot) = BuildCatalogs();
+        var kg = new KnowledgeGraphQueryService(Mongo, Settings);
+        var mcp = AgentToolCatalog
+            .BuildMcpTools(
+                new GraphRAGToolkit(kg, null!, Mongo, "unit"),
+                new KGAnalyticsToolkit(kg, Mongo, "unit"),
+                new StarWarsWikiSearchProvider(Mongo.GetDatabase("unit").GetCollection<BsonDocument>(Collections.Pages), NullLoggerFactory.Instance),
+                Json,
+                FixedToolFilterContext.None
+            )
+            .OfType<AIFunction>()
+            .ToList();
+
+        CollectionAssert.AreEqual(copilot.Select(Wire).ToList(), mcp.Select(Wire).ToList());
+        var excluded = ask.Select(t => t.Name).Except(SharedDataTools).ToList();
+        Assert.IsNotEmpty(excluded);
+        foreach (var name in excluded)
+            Assert.IsFalse(mcp.Any(t => t.Name == name), $"{name} must not be exposed over MCP");
     }
 
     [TestMethod]

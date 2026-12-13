@@ -64,7 +64,9 @@ public static class Extensions
                     .AddRuntimeInstrumentation()
                     // Agent pre/post hooks + output guardrails: starwars.guardrail.events (ADR-014).
                     // Must match GuardrailTelemetry.MeterName in StarWarsData.Services.
-                    .AddMeter("StarWarsData.Agents");
+                    .AddMeter("StarWarsData.Agents")
+                    // MCP server for external agents (spec 049): calls, denials, rate limits, embeddings.
+                    .AddMeter("StarWarsData.Mcp");
             })
             .WithTracing(tracing =>
             {

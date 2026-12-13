@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    MCP server for external agents (spec 049, ADR-016): stateless Streamable HTTP at POST /mcp,
+    serving the agents' shared data tools (AgentToolCatalog.BuildMcpTools). Separate from ApiService
+    so the public route never reaches a process with admin, chat or BYOK endpoints.
+  -->
+  <PropertyGroup>
+    <UserSecretsId>7d1f0c3e-5a2b-4c8e-9f61-2b3d4e5f6a70</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Aspire.MongoDB.Driver" Version="17.0.0" />
+    <!-- Official MCP C# SDK; 2.x implements protocol 2026-07-28 (stateless) and still answers legacy initialize. -->
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+    <!-- Cloudflare Access assertion (Cf-Access-Jwt-Assertion) validation on the public route. -->
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
+    <!-- Direct override: Microsoft.IdentityModel.Tokens 8.19.2 resolves Microsoft.Bcl.Cryptography 11.0.0, inside GHSA-jhxf-6qff-p2jg / CVE-2026-128145 (fixed 11.0.1). Remove once IdentityModel resolves >= 11.0.1 on its own. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\StarWarsData.Models\StarWarsData.Models.csproj" />
+    <ProjectReference Include="..\StarWarsData.ServiceDefaults\StarWarsData.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\StarWarsData.Services\StarWarsData.Services.csproj" />
+  </ItemGroup>
+</Project>
