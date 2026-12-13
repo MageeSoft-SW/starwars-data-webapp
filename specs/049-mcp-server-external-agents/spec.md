@@ -2,7 +2,7 @@
 
 **Feature Branch**: `t3/design-swdata-mcp-server`
 **Created**: 2026-12-12
-**Status**: In Progress — design approved 2026-12-13; US4, US1, US2 and US3 (limits, caps, audit) implemented on `049-mcp-server-external-agents`; Admin key page (T032/T033) pending Q1; deploy + OpenClaw wiring are later phases
+**Status**: In Progress — deployed to Tower 2026-12-13 (0.129.3-1). US4, US1, US2, US3 (limits, caps, audit) live; the OpenClaw `swdata` agent uses the tools over the internal `swdata-mcp` network (pjmagee/unraid c8cfb79), negotiating 2026-07-28. Open: Admin key page (T032/T033, Q1) and the public Cloudflare Access route
 **Related**: [plan.md](plan.md) · [research.md](research.md) · [data-model.md](data-model.md) · [contracts/](contracts/) · [quickstart.md](quickstart.md) · [constitution-amendment.md](constitution-amendment.md) · [ADR-016](../../eng/adr/016-public-mcp-server-for-external-agents.md) · [ADR-017](../../eng/adr/017-internal-api-service-token.md) · [ADR-001](../../eng/adr/001-internal-api-auth.md) · [ADR-013](../../eng/adr/013-consolidated-agent-tool-surface.md) · [ADR-014](../../eng/adr/014-agent-pre-post-hooks-and-output-guardrails.md)
 **Input**: The owner asked: "look at the existing agent and its integration and tool calls, and how we may expose those to an external agent based on what is the best fit. Likely an MCP server with tools that needs some kind of authentication (we want to use the latest MCP 2.0 spec), stateless. Come up with the proper design and how it would work, then we build that, then we plug it into the OpenClaw agent." Later: "I think having MCP public is fine, but I want it to be authenticated and secure — I am not happy with someone using our MCP endpoint with 'free usage'."
 
