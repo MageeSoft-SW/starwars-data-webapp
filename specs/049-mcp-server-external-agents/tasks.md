@@ -44,7 +44,7 @@ description: "Task list for spec 049 — MCP server for external agents"
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-- [ ] T004 Add the settings to `src/StarWarsData.Models/Settings.cs` (`SettingsOptions`):
+- [x] T004 Add the settings to `src/StarWarsData.Models/Settings.cs` (`SettingsOptions`):
   - `InternalApiToken`;
   - `McpKeyPepper`;
   - `McpDefaultCallsPerMinute` (60), `McpDefaultCallsPerDay` (2000), `McpDefaultSemanticPerDay` (200), `McpGlobalEmbeddingsPerDay` (2000);
@@ -69,7 +69,7 @@ description: "Task list for spec 049 — MCP server for external agents"
 
 ### Tests for User Story 4
 
-- [ ] T008 [P] [US4] Unit tests in `src/StarWarsData.Tests/Unit/ApiServiceInternalTokenTests.cs`, using a `TestServer` host like `AguiWireContractTests`:
+- [x] T008 [P] [US4] Unit tests in `src/StarWarsData.Tests/Unit/ApiServiceInternalTokenTests.cs`, using a `TestServer` host like `AguiWireContractTests`:
   - no token → 401;
   - wrong token → 401;
   - a valid token passes;
@@ -80,14 +80,14 @@ description: "Task list for spec 049 — MCP server for external agents"
 
 ### Implementation for User Story 4
 
-- [ ] T009 [US4] Add `IInternalCaller` / `InternalCaller` (UserId, Roles, IsAdmin, IsAuthenticated) and `InternalCallerMiddleware` (fixed-time compare, 401 with an empty body, health paths exempt, empty token allowed only in Development) under `src/StarWarsData.ApiService/Features/InternalAuth/`.
-- [ ] T010 [US4] Wire the middleware first after `MapDefaultEndpoints` in `src/StarWarsData.ApiService/Program.cs`. Replace the inline `X-User-Id` / `X-User-Roles` parsing in the rate-limit middleware with `IInternalCaller`. Validate the token at startup outside Development.
-- [ ] T011 [P] [US4] Use `IInternalCaller` in `src/StarWarsData.ApiService/Features/Search/SearchController.cs`, replacing the duplicated header parsing.
-- [ ] T012 [P] [US4] Send `X-Internal-Token` from `src/StarWarsData.Frontend/Services/AuthTokenDelegatingHandler.cs` (`UserIdDelegatingHandler`), reading `Settings:InternalApiToken`.
-- [ ] T013 [US4] Changes in `src/StarWarsData.AppHost/Program.cs`:
+- [x] T009 [US4] Add `IInternalCaller` / `InternalCaller` (UserId, Roles, IsAdmin, IsAuthenticated) and `InternalCallerMiddleware` (fixed-time compare, 401 with an empty body, health paths exempt, empty token allowed only in Development) under `src/StarWarsData.ApiService/Features/InternalAuth/`.
+- [x] T010 [US4] Wire the middleware first after `MapDefaultEndpoints` in `src/StarWarsData.ApiService/Program.cs`. Replace the inline `X-User-Id` / `X-User-Roles` parsing in the rate-limit middleware with `IInternalCaller`. Validate the token at startup outside Development.
+- [x] T011 [P] [US4] Use `IInternalCaller` in `src/StarWarsData.ApiService/Features/Search/SearchController.cs`, replacing the duplicated header parsing.
+- [x] T012 [P] [US4] Send `X-Internal-Token` from `src/StarWarsData.Frontend/Services/AuthTokenDelegatingHandler.cs` (`UserIdDelegatingHandler`), reading `Settings:InternalApiToken`.
+- [x] T013 [US4] Changes in `src/StarWarsData.AppHost/Program.cs` (done as host env `INTERNAL_API_TOKEN` via `ComposeSecrets`, not an AppHost parameter — see ADR-017 §2):
   - add the secret parameter `internal-api-token` and pass it to apiservice and frontend as `Settings__InternalApiToken`;
   - in `ConfigureComposeFile`, remove the `apiservice` `Ports`, the `webui` label and the `APISERVICE_HOST_PORT` env entry.
-- [ ] T014 [P] [US4] Update `specs/047-embedding-footprint-research/rollout.md`: replace the `:9080` usage with `docker exec` or a port-forward that sends the token.
+- [x] T014 [P] [US4] Update `specs/047-embedding-footprint-research/rollout.md`: replace the `:9080` usage with `docker exec` or a port-forward that sends the token.
 
 **Checkpoint**: US4 complete; it can be merged and deployed alone.
 

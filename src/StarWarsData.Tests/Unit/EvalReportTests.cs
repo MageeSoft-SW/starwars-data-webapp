@@ -165,7 +165,8 @@ public class EvalReportTests
 
         var md = EvalComparison.Markdown(baseline, candidate);
         Assert.Contains("Cases: 1 clearly fixed, 1 clearly regressed", md);
-        Assert.Contains("`regressed`: 100 % → 0 %", md.Replace(" ", " "));
+        // P0 renders "100 %" (invariant culture) or "100%" (e.g. en-GB) depending on the culture; compare without the space.
+        Assert.Contains("`regressed`: 100% → 0%", md.Replace(" %", "%").Replace(" %", "%"));
         Assert.Contains("single replicate", md);
     }
 

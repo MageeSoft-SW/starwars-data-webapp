@@ -85,7 +85,10 @@ Prod shares the `mongodb-atlas` container with dev; about 11.3–12.5 GiB of 18 
 
 ```bash
 ADMIN=http://192.168.1.102:9082     # prod Admin (compose ADMIN_HOST_PORT)
-API=http://192.168.1.102:9080       # prod ApiService
+# ApiService has no host port since ADR-017 (spec 049). Call it from a throwaway container on the
+# compose network, sending the internal token from the host's .env. Check the network name with
+# `docker network ls` (the compose file names it `aspire`, so usually <compose project>_aspire) and the port with APISERVICE_PORT in .env.
+api() { ssh root@192.168.1.102 "cd /mnt/user/appdata/compose/swdata && set -a && . ./.env && docker run --rm --network swdata_aspire curlimages/curl:8.11.1 -s -H \"X-Internal-Token: \$INTERNAL_API_TOKEN\" \"http://apiservice:\$APISERVICE_PORT$1\""; }
 mem() { ssh root@192.168.1.102 'docker stats --no-stream --format "{{.MemUsage}}" mongodb-atlas'; }
 ```
 
@@ -129,7 +132,7 @@ sleep 120; curl -s $ADMIN/api/ArticleChunks/vector-indexes/recall-check | jq
 **Verify the flip**
 
 - `curl -s $ADMIN/api/ArticleChunks/vector-indexes`: `chunks_vector_index_bq` now shows `active: true`.
-- `curl -s "$API/api/search?q=kyber%20crystals&limit=5" | jq '.results | length'` returns 5.
+- `api "/api/search?q=kyber%20crystals&limit=5" | jq '.results | length'` returns 5.
 - Ask one question on `/ask` that needs passages.
 - Watch ApiService logs for `SemanticSearch: 0 results returned` spikes. Optionally, run the spec 046 golden set.
 

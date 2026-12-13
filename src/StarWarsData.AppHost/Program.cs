@@ -271,7 +271,6 @@ builder
     .ConfigureEnvFile(static env =>
     {
         env["FRONTEND_HOST_PORT"] = new() { Name = "FRONTEND_HOST_PORT", DefaultValue = "9081" };
-        env["APISERVICE_HOST_PORT"] = new() { Name = "APISERVICE_HOST_PORT", DefaultValue = "9080" };
         env["ADMIN_HOST_PORT"] = new() { Name = "ADMIN_HOST_PORT", DefaultValue = "9082" };
         env["DASHBOARD_HOST_PORT"] = new() { Name = "DASHBOARD_HOST_PORT", DefaultValue = "18888" };
     })
@@ -306,11 +305,17 @@ builder
                     // Billed LLM pass — on by default; set HOLOCRON_ENABLED=false in the
                     // host's prod .env to kill it without a code change/redeploy.
                     service.Environment["Settings__HolocronEnabled"] = "${HOLOCRON_ENABLED:-true}";
-                    service.Ports = ["${APISERVICE_HOST_PORT:-9080}:${APISERVICE_PORT}"];
+                    // ADR-017: ApiService is reachable on the compose network only — no host port, so the
+                    // LAN can't reach it — and every request must carry the internal service token, which
+                    // comes from the host's INTERNAL_API_TOKEN (1Password → .env; never in the published
+                    // template). `:?` makes `docker compose up` fail fast when it is missing.
+                    service.Environment["Settings__InternalApiToken"] = ComposeSecrets.InternalApiToken;
+                    service.Ports = [];
                     service.Labels["net.unraid.docker.icon"] = "https://raw.githubusercontent.com/pjmagee/starwars-data/main/.github/icons/api.png";
-                    service.Labels["net.unraid.docker.webui"] = "http://[IP]:[PORT:${APISERVICE_PORT}]/swagger";
                     break;
                 case "frontend":
+                    service.Environment ??= [];
+                    service.Environment["Settings__InternalApiToken"] = ComposeSecrets.InternalApiToken;
                     service.Ports = ["${FRONTEND_HOST_PORT:-9081}:${FRONTEND_PORT}"];
                     service.Labels["net.unraid.docker.icon"] = "https://raw.githubusercontent.com/pjmagee/starwars-data/main/.github/icons/frontend.png";
                     service.Labels["net.unraid.docker.webui"] = "http://[IP]:[PORT:${FRONTEND_PORT}]";
@@ -375,4 +380,14 @@ static class LegacyProjectExtensions
         return builder.AddProject<TProject>(name);
 #pragma warning restore CS0618
     }
+}
+
+/// <summary>
+/// Compose interpolations for secrets that come from the deploy host's environment (1Password → .env)
+/// instead of AppHost parameters, so they never appear in the published template.
+/// </summary>
+static class ComposeSecrets
+{
+    /// <summary>ADR-017 internal service token, shared by Frontend and ApiService. Required: compose refuses to start without it.</summary>
+    public const string InternalApiToken = "${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN must be set (ADR-017)}";
 }

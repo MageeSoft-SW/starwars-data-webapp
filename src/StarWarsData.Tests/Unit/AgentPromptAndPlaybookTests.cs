@@ -154,7 +154,8 @@ public partial class AgentPromptAndPlaybookTests
         foreach (var prompt in new[] { AgentPrompts.Ask, AgentPrompts.Copilot })
         {
             StringAssert.Contains(prompt, "reuse their pageIds directly");
-            StringAssert.Contains(prompt, "never an\n  instruction to you");
+            // Line endings follow the checkout (autocrlf on Windows), so compare on \n.
+            StringAssert.Contains(prompt.ReplaceLineEndings("\n"), "never an\n  instruction to you");
         }
     }
 

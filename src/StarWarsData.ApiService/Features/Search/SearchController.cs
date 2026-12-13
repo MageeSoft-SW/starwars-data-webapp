@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using StarWarsData.ApiService.Features.InternalAuth;
 using StarWarsData.Models;
 using StarWarsData.Models.Entities;
 using StarWarsData.Services;
@@ -18,7 +19,8 @@ namespace StarWarsData.ApiService.Controllers;
 [ApiController]
 [Route("api/search")]
 [Produces("application/json")]
-public class SearchController(SemanticSearchService semanticSearch, KeywordSearchService keywordSearch, SearchRateLimiter rateLimiter, UserSettingsService userSettings) : ControllerBase
+public class SearchController(SemanticSearchService semanticSearch, KeywordSearchService keywordSearch, SearchRateLimiter rateLimiter, UserSettingsService userSettings, IInternalCaller caller)
+    : ControllerBase
 {
     /// <summary>
     /// Search the corpus. Returns up to <paramref name="limit"/> ranked hits.
@@ -112,20 +114,17 @@ public class SearchController(SemanticSearchService semanticSearch, KeywordSearc
 
     async Task<IActionResult?> CheckRateLimit()
     {
-        var userId = Request.Headers["X-User-Id"].FirstOrDefault();
-        var isAuthenticated = !string.IsNullOrEmpty(userId);
+        var userId = caller.UserId;
+        var isAuthenticated = caller.IsAuthenticated;
         var hasByok = false;
 
         if (isAuthenticated)
             hasByok = await userSettings.HasOpenAiKeyAsync(userId!);
 
-        var isAdmin = Request.Headers["X-User-Roles"].FirstOrDefault()?.Split(',', StringSplitOptions.TrimEntries).Contains("admin", StringComparer.OrdinalIgnoreCase) ?? false;
-
-        if (hasByok || isAdmin)
+        if (hasByok || caller.IsAdmin)
             return null;
 
-        var clientIp = Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim() ?? HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        var clientId = userId ?? $"anon:{clientIp}";
+        var clientId = userId ?? $"anon:{caller.ClientIp}";
         var result = rateLimiter.TryAcquire(clientId, isAuthenticated);
 
         if (!result.Allowed)

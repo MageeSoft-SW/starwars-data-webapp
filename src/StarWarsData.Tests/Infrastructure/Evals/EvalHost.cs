@@ -52,6 +52,9 @@ public enum EvalSurface
 public sealed class EvalHost : IAsyncDisposable
 {
     public const string TurnHeader = "X-Eval-Turn";
+
+    /// <summary>Per-process internal service token (ADR-017) shared by the in-process ApiService and the eval client.</summary>
+    static readonly string EvalInternalToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
     const string DefaultDatabaseName = "starwars-dev";
 
     readonly WebApplicationFactory<Program> _factory;
@@ -139,6 +142,8 @@ public sealed class EvalHost : IAsyncDisposable
             ["Settings:RateLimitAuthenticated"] = "1000000",
             ["Settings:OpenAiServiceTier"] = EvalMetrics.ServiceTier,
             ["MCP_MONGODB_URL"] = mcpUrl,
+            // ADR-017: production parity — ApiService requires the internal token; the eval client sends it.
+            ["Settings:InternalApiToken"] = EvalInternalToken,
         };
         // ADR-014: the MongoDB MCP read tools are off by default in production. Opt in to measure
         // the guarded tools (find / aggregate / count behind the collection allowlist).
@@ -267,6 +272,7 @@ public sealed class EvalHost : IAsyncDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             request.Headers.TryAddWithoutValidation(TurnHeader, turnId);
+            request.Headers.TryAddWithoutValidation("X-Internal-Token", EvalInternalToken);
             if (userId is not null)
                 request.Headers.TryAddWithoutValidation("X-User-Id", userId);
             return base.SendAsync(request, cancellationToken);

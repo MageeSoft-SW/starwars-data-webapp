@@ -329,6 +329,53 @@ public class SettingsOptions
 
     /// <summary>Client secret for the service-account client.</summary>
     public string KeycloakAdminClientSecret { get; set; } = null!;
+
+    // ── Internal service auth (ADR-017) ──
+
+    /// <summary>
+    /// Shared secret the Frontend sends as <c>X-Internal-Token</c> on every ApiService request.
+    /// ApiService refuses requests without it and only then trusts <c>X-User-Id</c> / <c>X-User-Roles</c>.
+    /// Empty is allowed in Development only (ApiService fails startup otherwise).
+    /// </summary>
+    public string InternalApiToken { get; set; } = "";
+
+    // ── MCP server for external agents (spec 049, ADR-016) ──
+
+    /// <summary>Server-side pepper for HMAC-SHA256 of MCP client key secrets. Shared by Admin (issues) and McpServer (verifies).</summary>
+    public string McpKeyPepper { get; set; } = "";
+
+    /// <summary>Default per-client call budget per minute (token bucket).</summary>
+    public int McpDefaultCallsPerMinute { get; set; } = 60;
+
+    /// <summary>Default per-client calls per UTC day.</summary>
+    public int McpDefaultCallsPerDay { get; set; } = 2000;
+
+    /// <summary>Default per-client <c>semantic_search</c> calls per UTC day (each costs one embedding).</summary>
+    public int McpDefaultSemanticPerDay { get; set; } = 200;
+
+    /// <summary>Embeddings per UTC day across every MCP client; reaching it pauses <c>semantic_search</c> for all.</summary>
+    public int McpGlobalEmbeddingsPerDay { get; set; } = 2000;
+
+    /// <summary>Lifetime of a newly issued or rotated MCP key.</summary>
+    public int McpKeyLifetimeDays { get; set; } = 90;
+
+    /// <summary>Days an <c>admin.mcp_audit</c> row is kept before the TTL index deletes it.</summary>
+    public int McpAuditRetentionDays { get; set; } = 90;
+
+    /// <summary>Browser origins allowed to call <c>/mcp</c>. Empty: any request carrying an Origin header is refused.</summary>
+    public List<string> McpAllowedOrigins { get; set; } = [];
+
+    /// <summary>
+    /// CIDRs whose callers count as the internal path (the <c>swdata-mcp</c> Docker network). Requests from
+    /// anywhere else must also carry a valid Cloudflare Access assertion. Loopback is internal in Development.
+    /// </summary>
+    public List<string> McpInternalNetworks { get; set; } = [];
+
+    /// <summary>Cloudflare Zero Trust team domain, e.g. <c>myteam.cloudflareaccess.com</c>.</summary>
+    public string McpCloudflareAccessTeamDomain { get; set; } = "";
+
+    /// <summary>AUD tag of the Cloudflare Access application protecting <c>/mcp</c>.</summary>
+    public string McpCloudflareAccessAud { get; set; } = "";
 }
 
 /// <summary>
@@ -436,6 +483,12 @@ public static class Collections
     /// Keyed by ISO-8601 date string (e.g. "2026-04-27"); rolling 90-day window.
     /// </summary>
     public const string SpendDaily = "admin.spend_daily";
+
+    /// <summary>MCP machine clients: key id + HMAC hash, scopes, limits, expiry (spec 049). Written by Admin.</summary>
+    public const string McpClients = "admin.mcp_clients";
+
+    /// <summary>Metadata-only MCP call log (no argument values, no results); TTL on <c>expiresAt</c> (spec 049).</summary>
+    public const string McpAudit = "admin.mcp_audit";
 
     // ── Dynamically generated Ask page suggestions ──
     public const string SuggestionsExamples = "suggestions.examples";

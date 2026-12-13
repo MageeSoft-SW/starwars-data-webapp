@@ -42,8 +42,10 @@ ADR-001's reasons for rejecting JWT forwarding still hold: `GetTokenAsync` is un
    - Operators who need direct access use `docker exec` or a temporary port-forward, sending the token.
    - Docs that use `:9080` are updated, starting with `specs/047-embedding-footprint-research/rollout.md`.
 2. **Service token.**
-   - A new AppHost secret parameter, `internal-api-token`, is passed to ApiService and the Frontend as `Settings__InternalApiToken`.
-   - For publish and deploy it follows the existing secret flow ([Design-017](../../specs/017-aspire-publish-deploy-workflow/spec.md)). The value lives in 1Password and the host's `.env`, never in git.
+   - The compose customisation gives ApiService and the Frontend `Settings__InternalApiToken: "${INTERNAL_API_TOKEN:?…}"`. This is the same host-env pattern as `KEYCLOAK_ADMIN_SECRET` (`ComposeSecrets.InternalApiToken` in `AppHost/Program.cs`).
+   - The value never enters the published template or the AppHost parameters. It lives in 1Password and the deploy host's `.env`.
+   - `:?` makes `docker compose up` refuse to start when the value is missing.
+   - Local `aspire run` / `dotnet run` (Development) needs no token at all.
 3. **Frontend.** `UserIdDelegatingHandler` adds `X-Internal-Token` to every request on the `StarWarsData` HttpClient.
 4. **ApiService middleware.** `InternalCallerMiddleware` runs first after `MapDefaultEndpoints`.
    - It compares `X-Internal-Token` in fixed time (`CryptographicOperations.FixedTimeEquals`).

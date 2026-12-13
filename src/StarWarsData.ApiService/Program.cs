@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 using MongoDB.Driver;
 using OpenAI;
+using StarWarsData.ApiService.Features.InternalAuth;
 using StarWarsData.Models;
 using StarWarsData.ServiceDefaults;
 using StarWarsData.Services;
@@ -54,6 +55,8 @@ builder
     .AddScoped<EventsAtLocationService>()
     .AddScoped<GalaxyMapReadService>()
     .AddScoped<ICitationResolver, CitationResolver>()
+    .AddScoped<IInternalCaller, InternalCaller>()
+    .AddSingleton(sp => new InternalApiToken(sp.GetRequiredService<IOptions<SettingsOptions>>().Value.InternalApiToken))
     .AddScoped<CurrentRequestContext>()
     .AddScoped<ICurrentRequestContext>(sp => sp.GetRequiredService<CurrentRequestContext>())
     .AddSingleton<KeywordSearchService>()
@@ -136,7 +139,13 @@ builder
 
 var app = builder.Build();
 
+// ADR-017: no request runs without the internal service token. Startup fails outside Development
+// when the token is not configured, so the check can never be silently off in production.
+InternalApiToken.EnsureConfigured(app.Environment, app.Services.GetRequiredService<IOptions<SettingsOptions>>().Value.InternalApiToken);
+
 app.MapDefaultEndpoints();
+
+app.UseMiddleware<InternalCallerMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -192,8 +201,9 @@ app.Use(
             var rateLimiter = context.RequestServices.GetRequiredService<AskRateLimiter>();
             var settingsOptions = context.RequestServices.GetRequiredService<IOptions<SettingsOptions>>();
             var userSettings = context.RequestServices.GetRequiredService<UserSettingsService>();
-            var userId = context.Request.Headers["X-User-Id"].FirstOrDefault();
-            var isAuthenticated = !string.IsNullOrEmpty(userId);
+            var caller = context.RequestServices.GetRequiredService<IInternalCaller>();
+            var userId = caller.UserId;
+            var isAuthenticated = caller.IsAuthenticated;
             var hasByok = false;
 
             if (isAuthenticated)
@@ -203,12 +213,10 @@ app.Use(
             }
 
             // BYOK users and admins skip rate limiting entirely
-            var isAdmin = context.Request.Headers["X-User-Roles"].FirstOrDefault()?.Split(',', StringSplitOptions.TrimEntries).Contains("admin", StringComparer.OrdinalIgnoreCase) ?? false;
-
-            if (!hasByok && !isAdmin)
+            // Trustworthy only because InternalCallerMiddleware already accepted X-Internal-Token (ADR-017).
+            if (!hasByok && !caller.IsAdmin)
             {
-                var clientIp = context.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim() ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-                var clientId = userId ?? $"anon:{clientIp}";
+                var clientId = userId ?? $"anon:{caller.ClientIp}";
                 var result = rateLimiter.TryAcquire(clientId, isAuthenticated, ThinkHarderPolicy.RateLimitWeight(context, settingsOptions.Value));
 
                 if (!result.Allowed)

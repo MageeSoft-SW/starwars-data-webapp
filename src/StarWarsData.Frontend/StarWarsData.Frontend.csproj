@@ -4,6 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Aspire.Keycloak.Authentication" Version="17.0.0-preview.1.26567.5" />
+    <!-- Direct override: Aspire.Keycloak.Authentication → JwtBearer/OpenIdConnect 11.0.0 → Microsoft.IdentityModel.Tokens 8.19.2 resolves Microsoft.Bcl.Cryptography 11.0.0, inside GHSA-jhxf-6qff-p2jg / CVE-2026-128145 (fixed 11.0.1, published 2026-12-10). Remove once the IdentityModel / ASP.NET Core 11.0.x chain resolves >= 11.0.1 on its own. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageReference Include="Keycloak.AuthServices.Authorization" Version="3.0.0" />
     <!--
       AGUI client migrated 2026-11-28 from the deprecated Microsoft.Agents.AI.AGUI (last: 1.13.0-preview.260703.1,
