@@ -229,8 +229,7 @@
                   },
                   "required": [
                     "pageId",
-                    "title",
-                    "wikiUrl"
+                    "title"
                   ]
                 },
                 "default": null
@@ -726,7 +725,6 @@
                 },
                 "required": [
                   "semantic",
-                  "year",
                   "text",
                   "calendar"
                 ],
@@ -871,7 +869,6 @@
                     "field",
                     "semantic",
                     "calendar",
-                    "year",
                     "text"
                   ]
                 }
@@ -935,13 +932,7 @@
               "type",
               "continuity",
               "realm",
-              "properties",
-              "startYear",
-              "endYear",
-              "timeline",
-              "relationshipCounts",
-              "wikiUrl",
-              "enrichments"
+              "properties"
             ]
           }
         },
@@ -1087,10 +1078,6 @@
             },
             "required": [
               "title",
-              "lens",
-              "place",
-              "outcome",
-              "wikiUrl",
               "continuity"
             ]
           }
@@ -1118,16 +1105,7 @@
           },
           "default": null
         }
-      },
-      "required": [
-        "year",
-        "yearDisplay",
-        "era",
-        "eraDescription",
-        "territoryControl",
-        "eventsOnMap",
-        "totalEvents"
-      ]
+      }
     },
     "annotations": {
       "destructiveHint": false,
@@ -1656,10 +1634,7 @@
                     "type",
                     "continuity",
                     "match",
-                    "about",
-                    "startYear",
-                    "endYear",
-                    "wikiUrl"
+                    "about"
                   ]
                 }
               },
@@ -1789,12 +1764,7 @@
             "required": [
               "pageId",
               "title",
-              "heading",
-              "type",
-              "continuity",
               "score",
-              "wikiUrl",
-              "sectionUrl",
               "text"
             ]
           }

@@ -69,6 +69,62 @@ public class McpToolContractTests
         Assert.AreEqual(expected, actual, "The MCP tool contract changed. If intended, regenerate with UPDATE_MCP_SNAPSHOT=1 and review the diff (external clients see it).");
     }
 
+    /// <summary>
+    /// Tool DTOs omit null members (WhenWritingNull). A served output schema that still lists a nullable
+    /// member as required makes validating clients reject real results; OpenClaw did, on a
+    /// <c>search_entities</c> match without <c>startYear</c> (2026-12-13).
+    /// </summary>
+    [TestMethod]
+    public async Task Output_schemas_never_require_a_nullable_member()
+    {
+        await using var host = await McpTestHost.StartAsync(realTools: true);
+        await using var client = await host.ConnectAsync(host.AddClient("contract"));
+        var offenders = new List<string>();
+
+        foreach (var tool in (await client.ListToolsAsync()).Select(t => t.ProtocolTool))
+            if (tool.OutputSchema is { } schema)
+                Walk(JsonNode.Parse(schema.GetRawText()), tool.Name);
+
+        Assert.IsEmpty(offenders, "Nullable members listed as required: " + string.Join(", ", offenders));
+
+        void Walk(JsonNode? node, string path)
+        {
+            if (node is JsonObject obj)
+            {
+                if (obj["properties"] is JsonObject props && obj["required"] is JsonArray required)
+                    foreach (var name in required.Select(r => r!.GetValue<string>()))
+                        if (props[name]?["type"] is JsonArray types && types.Any(t => t?.GetValue<string>() == "null"))
+                            offenders.Add($"{path}.{name}");
+                foreach (var (key, child) in obj)
+                    Walk(child, $"{path}/{key}");
+            }
+            else if (node is JsonArray arr)
+                foreach (var child in arr)
+                    Walk(child, path);
+        }
+    }
+
+    [TestMethod]
+    public void OptionalNullableMembers_keeps_non_nullable_members_required()
+    {
+        var schema = JsonSerializer.SerializeToElement(
+            JsonNode.Parse(
+                """
+                {"type":"object","properties":{
+                  "a":{"type":"integer"},
+                  "b":{"type":["integer","null"]},
+                  "c":{"type":"array","items":{"type":"object","properties":{"x":{"type":"string"},"y":{"type":["string","null"]}},"required":["x","y"]}}},
+                 "required":["a","b","c"]}
+                """
+            )
+        );
+
+        var result = JsonNode.Parse(StarWarsData.McpServer.McpToolFactory.OptionalNullableMembers(schema).GetRawText())!;
+
+        Assert.AreEqual("""["a","c"]""", result["required"]!.ToJsonString());
+        Assert.AreEqual("""["x"]""", result["properties"]!["c"]!["items"]!["required"]!.ToJsonString());
+    }
+
     static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

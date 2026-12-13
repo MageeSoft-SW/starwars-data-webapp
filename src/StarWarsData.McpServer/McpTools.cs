@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
@@ -89,18 +90,68 @@ public static class McpToolFactory
         Services.ToolNames.Wiki.KeywordSearch,
     ];
 
-    public static McpServerTool Create(AIFunction function) =>
-        McpServerTool.Create(
-            function,
-            new McpServerToolCreateOptions
+    public static McpServerTool Create(AIFunction function)
+    {
+        var inferred = McpServerTool.Create(function, Options(outputSchema: null));
+        if (inferred.ProtocolTool.OutputSchema is not { } schema)
+            return inferred;
+
+        // The tool DTOs omit null members (JsonIgnore WhenWritingNull, ToolkitDtos.cs) to save agent
+        // tokens, but the inferred schema lists nullable members as required. A client that validates
+        // structuredContent then rejects any result with a null member left out (a match without
+        // startYear). A nullable member is therefore optional on the wire.
+        return McpServerTool.Create(function, Options(OptionalNullableMembers(schema)));
+    }
+
+    static McpServerToolCreateOptions Options(JsonElement? outputSchema) =>
+        new()
+        {
+            ReadOnly = true,
+            Idempotent = true,
+            Destructive = false,
+            OpenWorld = false,
+            UseStructuredContent = true,
+            OutputSchema = outputSchema,
+        };
+
+    /// <summary>Removes every property whose schema admits <c>null</c> from its object's <c>required</c> list, at any depth.</summary>
+    public static JsonElement OptionalNullableMembers(JsonElement schema)
+    {
+        var node = JsonNode.Parse(schema.GetRawText())!;
+        Rewrite(node);
+        return JsonSerializer.SerializeToElement(node);
+
+        static void Rewrite(JsonNode? node)
+        {
+            switch (node)
             {
-                ReadOnly = true,
-                Idempotent = true,
-                Destructive = false,
-                OpenWorld = false,
-                UseStructuredContent = true,
+                case JsonObject obj:
+                    if (obj["properties"] is JsonObject props && obj["required"] is JsonArray required)
+                    {
+                        var keep = required.Select(r => r?.GetValue<string>()).Where(name => name is not null && !(props[name] is { } p && AdmitsNull(p))).ToList();
+                        if (keep.Count == 0)
+                            obj.Remove("required");
+                        else if (keep.Count != required.Count)
+                            obj["required"] = new JsonArray(keep.Select(k => (JsonNode)JsonValue.Create(k)!).ToArray());
+                    }
+                    foreach (var (_, child) in obj.ToList())
+                        Rewrite(child);
+                    break;
+                case JsonArray arr:
+                    foreach (var child in arr)
+                        Rewrite(child);
+                    break;
             }
-        );
+        }
+
+        static bool AdmitsNull(JsonNode property) =>
+            property["type"] switch
+            {
+                JsonValue v => v.GetValue<string>() == "null",
+                JsonArray types => types.Any(t => t?.GetValue<string>() == "null"),
+                _ => property["anyOf"] is JsonArray any && any.Any(s => s?["type"] is JsonValue t && t.GetValue<string>() == "null"),
+            };
+    }
 }
 
 /// <summary>Server identity and the short instructions every client receives (data facts only, ADR-015).</summary>
