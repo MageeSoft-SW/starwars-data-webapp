@@ -11,7 +11,7 @@ The Unraid deploy script is **not** maintained in this repo.
 
 ## Flow
 
-1. A merge to `main` runs **Build & Publish** (`.github/workflows/deploy.yml`). It pushes `ghcr.io/pjmagee/starwars-data/*` images tagged `<semVer>` and `latest`, uploads the `release` artifact, and pushes tag `v<semVer>`.
+1. A merge to `main` runs **Build & Publish** (`.github/workflows/deploy.yml`). It pushes `ghcr.io/mageesoft-sw/starwars-data/*` images (apiservice, admin, frontend, mongodb-migrations, mcpserver; the org namespace since the repo moved to MageeSoft-SW — the old `pjmagee/` packages are frozen at 0.127.x) tagged `<semVer>` and `latest`, uploads the `release` artifact, and pushes tag `v<semVer>`.
 2. On Tower, run the script:
 
    | Command | Effect |

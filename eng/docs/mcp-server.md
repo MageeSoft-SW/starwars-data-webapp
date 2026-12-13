@@ -2,7 +2,7 @@
 
 **Decision:** [ADR-016](../adr/016-public-mcp-server-for-external-agents.md) · **Spec:** [specs/049](../../specs/049-mcp-server-external-agents/spec.md) · **Contracts:** [tools](../../specs/049-mcp-server-external-agents/contracts/mcp-tools.md), [HTTP](../../specs/049-mcp-server-external-agents/contracts/http.md)
 
-`StarWarsData.McpServer` (Aspire resource `mcpserver`, image `ghcr.io/mageesoft-sw/starwars-data/mcpserver` — the org namespace, because the workflow token cannot create packages under `pjmagee/`) serves the agents' 11 read-only data tools at `POST /mcp`. It speaks MCP 2026-07-28 statelessly and still answers legacy `initialize`.
+`StarWarsData.McpServer` (Aspire resource `mcpserver`, image `ghcr.io/mageesoft-sw/starwars-data/mcpserver`, like the other images) serves the agents' 11 read-only data tools at `POST /mcp`. It speaks MCP 2026-07-28 statelessly and still answers legacy `initialize`.
 
 **There is no anonymous access.** Every request needs an owner-issued API key. Requests arriving through Cloudflare also need a Cloudflare Access service token.
 

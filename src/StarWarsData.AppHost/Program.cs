@@ -268,18 +268,16 @@ var mcpServer = builder
 
 // Container registry + remote tag APIs are still experimental in Aspire 17 (ASPIRECOMPUTE003, ASPIREPIPELINES003).
 #pragma warning disable ASPIRECOMPUTE003, ASPIREPIPELINES003
-var registry = builder.AddContainerRegistry("ghcr", "ghcr.io", "pjmagee/starwars-data");
+// Images live in the org namespace. The repo moved from pjmagee/ to the MageeSoft-SW org, and the
+// org workflow's GITHUB_TOKEN gets "permission_denied: The requested installation does not exist"
+// pushing to the old ghcr.io/pjmagee/starwars-data/* packages (every Build & Publish since the move).
+var registry = builder.AddContainerRegistry("ghcr", "ghcr.io", "mageesoft-sw/starwars-data");
 var imageTag = Environment.GetEnvironmentVariable("CONTAINER_IMAGE_TAG") ?? "latest";
 apiService.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 admin.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 frontend.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 mongoDbMigrations.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
-
-// The repo moved to the MageeSoft-SW org, whose GITHUB_TOKEN can push to the four packages that
-// already exist under pjmagee/ but cannot CREATE a new package there ("installation does not
-// exist"). New images therefore live in the org namespace, which the workflow token can create.
-var orgRegistry = builder.AddContainerRegistry("ghcr-org", "ghcr.io", "mageesoft-sw/starwars-data");
-mcpServer.WithContainerRegistry(orgRegistry).WithRemoteImageTag(imageTag);
+mcpServer.WithContainerRegistry(registry).WithRemoteImageTag(imageTag);
 #pragma warning restore ASPIRECOMPUTE003, ASPIREPIPELINES003
 
 builder

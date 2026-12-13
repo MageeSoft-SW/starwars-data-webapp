@@ -34,7 +34,7 @@ See **[ONBOARDING.md](ONBOARDING.md)**.
 A push to `main` triggers [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
 1. GitVersion → build → unit tests.
-2. `aspire do push` builds container images for `apiservice`, `admin`, `frontend`, and `mongodb-migrations`, pushing to `ghcr.io/pjmagee/starwars-data` with both a semver tag and `latest`.
+2. `aspire do push` builds container images for `apiservice`, `admin`, `frontend`, `mongodb-migrations` and `mcpserver`, pushing to `ghcr.io/mageesoft-sw/starwars-data` with both a semver tag and `latest`.
 3. `aspire publish -e Production` emits a `docker-compose.yaml` and an **unfilled** `.env.Production` template. CI never sees secrets — the artifact is grep-scanned for OpenAI keys and Mongo passwords before upload, and the build fails if anything leaks.
 4. The artifact is uploaded to the GitHub Release; the deploy host materialises real values into `.env.Production` from its own secret store and runs `docker compose --env-file .env.Production up -d`.
 
