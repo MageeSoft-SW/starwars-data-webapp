@@ -36,7 +36,8 @@ When a per-feature plan crystallises a new standing rule, **graduate it into `en
 | Global filter + continuity colours | Principle VII + [eng/adr/009-public-readonly-corpus-stats-surface.md](eng/adr/009-public-readonly-corpus-stats-surface.md) | Every content page subscribes to `GlobalFilterService.OnChange`. Canon→`Primary`, Legends→`Secondary`. |
 | Page filter/dispose scaffolding | [eng/adr/011-filter-aware-page-base-class.md](eng/adr/011-filter-aware-page-base-class.md) | Content pages `@inherits FilterAwarePage` to satisfy VII/VIII subscribe + `PageContext.Clear()`; override `OnGlobalFilterChangedAsync` / `OnDisposeAsync`, never `@implements IDisposable`. |
 | SP-4 on Explore pages | Principle VIII (constitution v2.1.0) | Every Explore-group page registers a `PageContext` (with `SubjectKind` on selection), at least one `PageControl` action, and a `CopilotSidebar.SuggestedPrompts` case. Documented exemptions: `/search`, `/knowledge-graph` (reference impl), `/graph-explorer`. |
-| Internal API auth | [eng/adr/001-internal-api-auth.md](eng/adr/001-internal-api-auth.md) | Keycloak OIDC on Frontend; `X-User-Id` header to the internal API. |
+| Internal API auth | Constitution v2.2.0 + [eng/adr/017-internal-api-service-token.md](eng/adr/017-internal-api-service-token.md) (supersedes ADR-001) | Keycloak OIDC on Frontend. ApiService publishes no host port and refuses any request without `X-Internal-Token` (`INTERNAL_API_TOKEN` host env; startup fails outside Development when unset). `X-User-Id` / `X-User-Roles` are trusted only behind the token and read via `IInternalCaller` — never parse them inline. |
+| MCP server for external agents | [eng/adr/016-public-mcp-server-for-external-agents.md](eng/adr/016-public-mcp-server-for-external-agents.md) + [specs/049-mcp-server-external-agents/spec.md](specs/049-mcp-server-external-agents/spec.md) + [eng/docs/mcp-server.md](eng/docs/mcp-server.md) | Separate stateless `McpServer` at `/mcp` (MCP 2026-07-28 + legacy `initialize`) serving only `AgentToolCatalog.BuildMcpTools` (the 11 shared data tools). Every request needs an owner-issued key (`admin.mcp_clients`, HMAC with `MCP_KEY_PEPPER`); the public route also needs Cloudflare Access; checks run before any data work. Per-client limits, `semantic_search` caps, metadata-only `admin.mcp_audit`. A shared tool's name/description/schema is now an external contract: `McpToolContractTests` + `contracts/mcp-tools.snapshot.json` (`UPDATE_MCP_SNAPSHOT=1`). |
 | Aspire publish/deploy | [specs/017-aspire-publish-deploy-workflow/spec.md](specs/017-aspire-publish-deploy-workflow/spec.md) | `publish` (template) vs `prepare-starwars` (filled) vs `deploy`. |
 | Running Aspire from an agent | [eng/docs/aspire-isolated-mode-for-claude-code.md](eng/docs/aspire-isolated-mode-for-claude-code.md) | Use `aspire run --isolated --detach`; never with `prepare`/`deploy`. |
 | Holocron LLM enrichment | [specs/018-kg-enrichments-architecture/spec.md](specs/018-kg-enrichments-architecture/spec.md) + [specs/020-holocron-async-pipeline/spec.md](specs/020-holocron-async-pipeline/spec.md) | Separate pass over `kg.*`; not an ETL phase. |
@@ -100,10 +101,11 @@ Fixtures (`src/StarWarsData.Tests/Infrastructure/`) are lazy-static and wired vi
 
 ## Architecture (Index)
 
-Five runtime components under `src/`:
+Six runtime components under `src/`:
 
 - **AppHost** — Aspire orchestrator; defines ETL HTTP commands (1a–9) on the **admin** resource; manages the MongoDB MCP sidecar.
-- **ApiService** — ASP.NET Core API; hosts the AI agent + AGUI streaming at `/kernel/stream`. Feature folders under `Features/`.
+- **ApiService** — ASP.NET Core API; hosts the AI agent + AGUI streaming at `/kernel/stream`. Feature folders under `Features/`. Internal only, behind the service token (ADR-017).
+- **McpServer** — stateless MCP server at `/mcp` for external agents (spec 049, ADR-016); the agents' read-only data tools behind per-client keys.
 - **Admin** — Blazor Interactive Server (MudBlazor); ETL pipeline UI + Hangfire dashboard.
 - **Frontend** — Blazor Interactive Server (MudBlazor); Keycloak OIDC.
 - **MongoDbMigrations** — run-once `mongosh migrate.js` container; idempotent via the `migrations` collection. Scripts in `src/StarWarsData.MongoDbMigrations/`.

@@ -17,8 +17,13 @@ model {
     technology "OpenAI"
   }
   cloudflare = external "Cloudflare Tunnel" {
-    description "Proxies swdata.ai, admin.swdata.ai, auth.magaoidh.pro"
+    description "Proxies swdata.ai, admin.swdata.ai, auth.magaoidh.pro; swdata.ai/mcp behind a Cloudflare Access service-token policy (spec 049)"
     technology "Cloudflare"
+  }
+  externalAgent = external "External MCP client" {
+    #ai
+    description "Agent hosts off Tower using swdata's data tools over MCP (owner-issued key + Cloudflare Access service token)"
+    technology "MCP 2026-07-28"
   }
 
   // ── Unraid Docker Server ──
@@ -28,6 +33,12 @@ model {
     keycloak = container "Keycloak" {
       description "OIDC authentication at auth.magaoidh.pro"
       technology "Keycloak"
+    }
+
+    openclaw = container "OpenClaw gateway" {
+      #ai
+      description "The owner's OpenClaw agent 'swdata' — answers Star Wars questions from swdata's MCP tools only"
+      technology "OpenClaw"
     }
 
     swdata = system "Star Wars Data Explorer" {
@@ -104,7 +115,7 @@ model {
 
       // ── API Service (internal) ──
       apiservice = api "API Service" {
-        description "Internal ASP.NET Core API — not exposed to internet"
+        description "Internal ASP.NET Core API — no host port; every request needs the internal service token (ADR-017)"
         technology "ASP.NET Core / .NET 10"
 
         controllers = container "Controllers" {
@@ -133,6 +144,13 @@ model {
           #ai
           description "Full-text search across wiki article content"
         }
+      }
+
+      // ── MCP server for external agents (spec 049, ADR-016) ──
+      mcpServer = api "MCP Server" {
+        #ai
+        description "Stateless MCP (POST /mcp) serving the agents' 11 read-only data tools to external agents. Per-client API keys, scopes, rate limits, semantic_search caps, metadata-only audit. No host port; on-host clients use the swdata-mcp Docker network."
+        technology "ASP.NET Core / MCP C# SDK 2.4"
       }
 
       // ── MongoDB MCP Server ──
@@ -182,7 +200,18 @@ model {
   cloudflare -> unraid.swdata.adminApp "Proxies admin.swdata.ai"
   cloudflare -[auth]-> unraid.keycloak "Proxies auth.magaoidh.pro"
   unraid.swdata.frontend -[auth]-> unraid.keycloak "OIDC authentication"
-  unraid.swdata.frontend -> unraid.swdata.apiservice "Internal API calls with X-User-Id header"
+  unraid.swdata.frontend -> unraid.swdata.apiservice "Internal API calls with X-Internal-Token + X-User-Id (ADR-017)"
+
+  // ── Relationships: MCP server for external agents (spec 049) ──
+  unraid.openclaw -> unraid.swdata.mcpServer "MCP tool calls over the swdata-mcp Docker network (API key)"
+  externalAgent -> cloudflare "MCP over swdata.ai/mcp (Access service token + API key)"
+  cloudflare -> unraid.swdata.mcpServer "Proxies swdata.ai/mcp after Cloudflare Access"
+  unraid.swdata.mcpServer -> unraid.swdata.mongodb.kgNodes "Entity lookup, details, counts (shared agent tools)"
+  unraid.swdata.mcpServer -> unraid.swdata.mongodb.kgEdges "Relationships, rankings"
+  unraid.swdata.mcpServer -> unraid.swdata.mongodb.galaxyYears "Galaxy year snapshots"
+  unraid.swdata.mcpServer -> unraid.swdata.mongodb.searchChunks "Vector search (semantic_search)"
+  unraid.swdata.mcpServer -> unraid.swdata.mongodb.rawPages "Keyword search"
+  unraid.swdata.mcpServer -> openai "Query embeddings for semantic_search (capped per client + globally)"
 
   // ── Relationships: Frontend to API ──
   unraid.swdata.frontend.askPage -> unraid.swdata.apiservice.aiAgent "SSE streaming via /kernel/stream (AGUI)"

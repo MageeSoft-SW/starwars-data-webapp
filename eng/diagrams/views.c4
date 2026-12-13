@@ -46,6 +46,18 @@ views {
     style element.tag = #ai { color green }
   }
 
+  // ── MCP Server for external agents (spec 049, ADR-016) ──
+  view mcpDetail of unraid.swdata.mcpServer {
+    title "MCP Server - external agents, keys, Cloudflare Access"
+    include *
+    include -> unraid.swdata.mcpServer ->
+    include unraid.openclaw, externalAgent, cloudflare
+    autoLayout LeftRight
+
+    style unraid.swdata.mcpServer { color indigo }
+    style element.tag = #ai { color green }
+  }
+
   // ── API Service Detail ──
   view apiDetail of unraid.swdata.apiservice {
     title "API Service (internal) - Controllers, Agent, Toolkits"

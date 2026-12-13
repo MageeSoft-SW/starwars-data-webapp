@@ -13,10 +13,21 @@ dotnet run --project src/StarWarsData.AppHost
 
 - The `mcpserver` resource appears in the Aspire dashboard. Its endpoint is `http://localhost:<port>/mcp`.
 - In Development:
-  - `internal-api-token` and `mcp-key-pepper` come from user-secrets;
+  - no secrets are needed: the internal token check is off and the key pepper falls back to a fixed local value;
   - the loopback address counts as `internal`, so no Cloudflare Access JWT is needed.
 
 ## 2. Issue a key
+
+**Now (interim):** run [eng/scripts/mcp-clients.js](../../eng/scripts/mcp-clients.js) with mongosh. The pepper must equal the server's (locally, in Development: `swdata-local-development-pepper`).
+
+```bash
+MCP_KEY_PEPPER=... MCP_ACTION=create MCP_CLIENT_ID=openclaw-swdata \
+  mongosh "$MONGO_URI/starwars-dev?authSource=admin" --quiet eng/scripts/mcp-clients.js
+```
+
+The script also supports `rotate`, `revoke` and `list`; see [eng/docs/mcp-server.md](../../eng/docs/mcp-server.md).
+
+**Later (T033), from the Admin app:**
 
 1. Open the Admin app, then `/mcp-clients`, then **New client**.
 2. Fill in:
@@ -24,7 +35,8 @@ dotnet run --project src/StarWarsData.AppHost
    - scopes: `swdata:kg.read`, `swdata:search.semantic`
    - default continuity: none
 3. Copy the key (`swd_mcp_…`) now. It is shown once.
-4. Store it in 1Password as `swdata / MCP key — openclaw-swdata`.
+
+**Either way,** store the key in 1Password as `swdata / MCP key — openclaw-swdata`.
 
 ## 3. Smoke-test with the C# SDK client
 
@@ -45,7 +57,7 @@ The MCP Inspector also works: Streamable HTTP, URL `…/mcp`, header `Authorizat
 
 - no key → 401;
 - a revoked key → 401 after at most 60 s;
-- a kg-only key calling `semantic_search` → 403 `insufficient_scope`.
+- a kg-only key calling `semantic_search` → JSON-RPC error `insufficient_scope`.
 
 ## 4. Connect OpenClaw on Tower (the later unraid phase)
 
@@ -68,7 +80,7 @@ docker network create swdata-mcp
   "mcp": {
     "servers": {
       "swdata": {
-        "url": "http://mcpserver:8080/mcp",
+        "url": "http://mcpserver:<MCPSERVER_PORT>/mcp",   // MCPSERVER_PORT from the swdata host .env
         "transport": "streamable-http",
         "headers": { "Authorization": "Bearer ${SWDATA_MCP_TOKEN}" },
         "toolFilter": {
@@ -109,7 +121,7 @@ docker network create swdata-mcp
    ```yaml
    - hostname: swdata.ai
      path: ^/mcp
-     service: http://mcpserver:8080
+     service: http://mcpserver:<MCPSERVER_PORT>
    ```
 
    The fallback is a dedicated hostname, `mcp.swdata.ai`.

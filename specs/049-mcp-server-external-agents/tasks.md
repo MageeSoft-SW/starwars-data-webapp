@@ -166,7 +166,7 @@ description: "Task list for spec 049 — MCP server for external agents"
   - the 64 KB body limit;
   - the Cloudflare Access JWT check on the public path (JWKS from `https://<team>/cdn-cgi/access/certs`, audience `McpCloudflareAccessAud`).
 - [x] T027 [US2] `src/StarWarsData.McpServer/Filters/ScopeToolFilters.cs`: a `ListToolsFilters` entry that removes tools outside the scopes, and a `CallToolFilters` entry that refuses them. Tool to scope: `semantic_search` → `swdata:search.semantic`, everything else → `swdata:kg.read`.
-- [x] T028 [US2] Wire authentication, the guards and the filters in `src/StarWarsData.McpServer/Program.cs`. Redact the `Authorization` and `Cf-Access-*` headers in HTTP logging.
+- [x] T028 [US2] Wire authentication, the guards and the filters in `src/StarWarsData.McpServer/Program.cs`. (No HTTP request logging, and OTel does not record request headers, so the `Authorization` and `Cf-Access-*` headers never reach logs; see contracts/http.md.)
 
 **Checkpoint**: the endpoint is safe to expose.
 
@@ -194,7 +194,7 @@ description: "Task list for spec 049 — MCP server for external agents"
 - [x] T031 [US3] `src/StarWarsData.McpServer/Filters/` holds the call-time controls:
   - `ClientRateLimits`: a token bucket per minute and a fixed window per day, partitioned by `client_id`, honouring record overrides;
   - `SemanticCapFilter`: per-client and global daily counters, with the global count rebuilt at startup from today's audit rows;
-  - `TimeoutAndSizeFilter`: 15 s and 256 KB, truncated with a note;
+  - timeout and size: 15 s, and a result over 256 KB becomes an error result `result_too_large`;
   - `AuditFilter` plus `McpAuditSink`: fire-and-forget to `admin.mcp_audit`, shaped as in data-model.md;
   - `McpTelemetry` counters and histogram.
 - [ ] T032 [US3] Admin `McpClientAdminService` in `src/StarWarsData.Admin/Features/McpClients/McpClientAdminService.cs`: create (returns the key once), list with last use and today's counts from the audit log, update scopes, limits and default continuity, rotate, revoke.
@@ -205,7 +205,7 @@ description: "Task list for spec 049 — MCP server for external agents"
   - a global-cap warning;
   - a nav link.
 
-  Pass `mcp-key-pepper` to admin and mcpserver in AppHost. **Blocked on spec Q1** (Admin protection) for production use. Validate with Chrome DevTools MCP (Principle IV).
+  Pass `MCP_KEY_PEPPER` (ComposeSecrets.McpKeyPepper) to admin in the compose customisation. **Blocked on spec Q1** (Admin protection) for production use. Validate with Chrome DevTools MCP (Principle IV).
 
 **Checkpoint**: all stories functional.
 
@@ -214,10 +214,10 @@ description: "Task list for spec 049 — MCP server for external agents"
 ## Phase 7: Polish & Cross-Cutting Concerns
 
 - [x] T034 [P] `src/StarWarsData.Tests/Integration/McpServerToolsIntegrationTests.cs`: the Mongo Testcontainer is seeded with a handful of `kg.nodes` and `kg.edges`; the SDK `McpClient` with `HttpClientTransport` calls each KG tool; the migration `0026` indexes exist.
-- [ ] T035 [P] `eng/docs/mcp-server.md` operator guide, built from quickstart.md: issue and rotate a key, run locally, connect OpenClaw, set up Cloudflare.
-- [ ] T036 [P] `eng/diagrams/model.c4` and `views.c4`: the `mcpServer` webapp in `unraid.swdata`, an `openclaw` external system, `cloudflare` → `mcpServer` "Proxies swdata.ai/mcp (Access service token)", and `mcpServer` → `mongodb` / `openai` edges. Validate with the LikeC4 CLI.
-- [ ] T037 Apply [constitution-amendment.md](constitution-amendment.md) to `.specify/memory/constitution.md`, add the CLAUDE.md Authoritative References rows, and set ADR-001 to `Superseded` and ADR-016 and ADR-017 to `Accepted` (adr-design-docs schema).
-- [ ] T038 Run `dotnet csharpier check src`, `dotnet build src/StarWarsData.slnx`, and the `Unit|Integration` tiers.
+- [x] T035 [P] `eng/docs/mcp-server.md` operator guide, built from quickstart.md: issue and rotate a key, run locally, connect OpenClaw, set up Cloudflare.
+- [x] T036 [P] `eng/diagrams/model.c4` and `views.c4`: the `mcpServer` webapp in `unraid.swdata`, an `openclaw` external system, `cloudflare` → `mcpServer` "Proxies swdata.ai/mcp (Access service token)", and `mcpServer` → `mongodb` / `openai` edges. Validate with the LikeC4 CLI.
+- [x] T037 Apply [constitution-amendment.md](constitution-amendment.md) to `.specify/memory/constitution.md`, add the CLAUDE.md Authoritative References rows, and set ADR-001 to `Superseded` and ADR-016 and ADR-017 to `Accepted` (adr-design-docs schema).
+- [x] T038 Run `dotnet csharpier check src`, `dotnet build src/StarWarsData.slnx`, and the `Unit|Integration` tiers.
 - [ ] T039 Optional, Agent tier: an MCP parity eval comparing a golden-set subset through `McpClient` tools with in-process tools (spec 046 harness).
 
 ---

@@ -34,7 +34,7 @@ The **Admin app** writes `admin.mcp_clients`. **McpServer** reads it, and update
 **Key format:** `swd_mcp_<keyId>_<secret>`, where the secret is 32 random bytes in base62 (43 characters).
 
 - Only `keyId` and `keyHash` are stored.
-- The pepper is the AppHost secret parameter `mcp-key-pepper`, given to both Admin and McpServer.
+- The pepper is the deploy host's `MCP_KEY_PEPPER` (compose `${MCP_KEY_PEPPER:?}`), given to McpServer and, once the key page ships, Admin. Interim issuance: `eng/scripts/mcp-clients.js` with the same pepper.
 - Rotating the key replaces `keyId`, `keyHash`, `keyCreatedAt` and `expiresAt` in one update. The old key stops working within the 60 s cache window.
 
 **Indexes:**
@@ -81,8 +81,7 @@ One row per MCP request: `server/discover`, `tools/list` and `tools/call`. Reque
     { "name": "labels", "kind": "array", "count": 2 }
   ],
   "resultCount": 14,                       // items in the main result list, when known
-  "truncated": false,
-  "outcome": "ok",                         // ok | error | denied_scope | rate_limited | semantic_paused | timeout
+  "outcome": "ok",                         // ok | error | denied_scope | rate_limited | semantic_paused | timeout | too_large
   "errorCode": null,
   "durationMs": 184,
   "protocolVersion": "2026-07-28",

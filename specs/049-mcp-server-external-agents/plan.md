@@ -112,7 +112,7 @@ src/
 │   ├── Program.cs                                   # InternalCallerMiddleware first; IInternalCaller replaces inline parsing
 │   └── Features/Search/SearchController.cs          # use IInternalCaller
 ├── StarWarsData.Frontend/Services/AuthTokenDelegatingHandler.cs  # + X-Internal-Token
-├── StarWarsData.AppHost/Program.cs                  # mcpserver resource; params internal-api-token, mcp-key-pepper;
+├── StarWarsData.AppHost/Program.cs                  # mcpserver resource; host-env secrets INTERNAL_API_TOKEN, MCP_KEY_PEPPER (ComposeSecrets);
 │                                                    # compose: drop apiservice port, mcpserver networks [default, swdata-mcp(external)]
 ├── StarWarsData.MongoDbMigrations/migrations/0026-create-mcp-clients-and-audit.js
 ├── StarWarsData.ServiceDefaults/Extensions.cs       # + AddMeter("StarWarsData.Mcp")
@@ -134,7 +134,7 @@ eng/
 ## How a call flows
 
 ```text
-OpenClaw (Tower) ──http://mcpserver:8080/mcp──┐   (Docker network swdata-mcp; API key)
+OpenClaw (Tower) ──http://mcpserver:<MCPSERVER_PORT>/mcp──┐   (Docker network swdata-mcp; API key)
 Off-host client ──https://swdata.ai/mcp──► Cloudflare Access (service token) ─► Tunnel ─┤
                                                                                        ▼
 McpServer: forwarded-headers → path classify → pre-auth IP limiter → Origin/size

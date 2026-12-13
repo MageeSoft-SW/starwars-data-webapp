@@ -1,8 +1,11 @@
 # ADR-001: Internal API Authentication via X-User-Id Header
 
-**Status:** Accepted
+**Status:** Superseded — 2026-12-13; the network-isolation premise failed (ApiService was published on the LAN at :9080, so `X-User-Roles: admin` was spoofable).
 **Date:** 2026-03-29
 **Decision maker:** Patrick Magee
+**Superseded by:** [ADR-017 Internal API Service Token](017-internal-api-service-token.md)
+
+> Superseded by ADR-017: the identity headers stay, but ApiService now publishes no host port and only trusts them on requests carrying the internal service token. The rationale below (why not JWT forwarding in Blazor Server) still holds.
 
 ## Context
 

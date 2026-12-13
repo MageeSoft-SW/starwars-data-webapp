@@ -1,26 +1,28 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 2.0.0 → 2.1.0 (MINOR — new principle VIII added, no breaking
-changes to existing principles)
-Modified principles: (none)
-Added sections:
-  - VIII. SP-4 Integration on Explore Pages — every page under the "Explore"
-    nav group MUST register a SubjectKind-bearing PageContext and at least one
-    PageControl action, and MUST add a per-page entry in CopilotSidebar's
-    SuggestedPrompts switch + HumanizePage label map. Three documented exemptions
-    (Search, Knowledge Graph, Graph Explorer) carve out cases where another
-    sidebar/panel already owns the agent surface.
+Version change: 2.1.0 → 2.2.0 (MINOR — Authentication constraint expanded; Principle VII
+gains a bounded MCP exemption; footer version corrected from the stale 2.0.0)
+Modified principles:
+  - VII. Global Filter Respect — new "Documented exemption — MCP tools" (ADR-016)
+Modified sections:
+  - Architecture Constraints → Authentication: ApiService internal + service token (ADR-017,
+    supersedes ADR-001); McpServer is the sole public machine surface with per-client keys and
+    Cloudflare Access (ADR-016)
+Added sections: (none)
 Removed sections: (none)
 Templates requiring updates:
-  - .specify/templates/plan-template.md ⚠ pending (Constitution Check gates remain placeholder;
-    populated per-feature by /speckit-plan)
+  - .specify/templates/plan-template.md ⚠ pending (Constitution Check gates remain placeholder)
   - .specify/templates/spec-template.md ✅ no change
   - .specify/templates/tasks-template.md ✅ no change
 Follow-up TODOs:
-  - None.
+  - None (CLAUDE.md rows and ADR-001 → Superseded applied in the same change, spec 049).
 
 ---- prior history ----
+2.1.0 (2026-05-25): VIII. SP-4 Integration on Explore Pages added (PageContext with
+                     SubjectKind, ≥ 1 PageControl action, CopilotSidebar prompts);
+                     exemptions /search, /knowledge-graph, /graph-explorer. The footer
+                     was not bumped at the time (still read 2.0.0 until 2.2.0).
 2.0.0 (2026-05-24): V. Engineering Docs Stay in Sync rewritten; eng/design/
                      retired and 45 historical design docs migrated en masse
                      to specs/[NNN]-[slug]/spec.md preserving original numbering.
@@ -211,6 +213,14 @@ continuity-scoped content. This carve-out is bounded and authoritative per
 [eng/adr/009-public-readonly-corpus-stats-surface.md](../../eng/adr/009-public-readonly-corpus-stats-surface.md);
 it does NOT generalise.
 
+**Documented exemption — MCP tools**: the McpServer
+([eng/adr/016-public-mcp-server-for-external-agents.md](../../eng/adr/016-public-mcp-server-for-external-agents.md))
+has no Frontend and therefore no `GlobalFilterService`. Continuity is the tool's `continuity`
+argument or the calling client's configured default; the default is applied with the same clamp
+semantics as a site filter (ADR-013: lookups may widen with a note, nothing else does). Results
+still carry `continuity` per item. This carve-out covers machine clients of `/mcp` only; it does
+NOT generalise to Frontend pages or ApiService endpoints.
+
 **Rationale**: Users expect the filter chip to mean what it says everywhere it is visible.
 Per-page filter forgetfulness is invisible until users notice content leaking across
 continuities — the discovery cost is high and trust is hard to restore.
@@ -264,9 +274,17 @@ the Explore-page contract closes it at the source.
   (`raw.*`, `timeline.*`, `kg.*`, `search.*`, `genai.*`, `chat.*`, `territory.*`,
   `galaxy.*`, `admin.*`, `hangfire.*`). Production = `starwars-prod`, development =
   `starwars-dev`.
-- **Authentication**: Keycloak OIDC on the Frontend. The API is internal-only; user identity
-  is forwarded via the `X-User-Id` header set by a `DelegatingHandler` from the authenticated
-  `ClaimsPrincipal`. Rationale in [eng/adr/001-internal-api-auth.md](../../eng/adr/001-internal-api-auth.md).
+- **Authentication**: Keycloak OIDC for users on the Frontend. ApiService is internal-only: it
+  publishes no host port and accepts only requests carrying the internal service token
+  (`X-Internal-Token`); user identity (`X-User-Id`, `X-User-Roles`, set by the Frontend's
+  `DelegatingHandler`) is trusted only on such requests and read through `IInternalCaller`.
+  Rationale in [eng/adr/017-internal-api-service-token.md](../../eng/adr/017-internal-api-service-token.md)
+  (supersedes ADR-001). The only public machine surface is the McpServer (`/mcp`,
+  [eng/adr/016-public-mcp-server-for-external-agents.md](../../eng/adr/016-public-mcp-server-for-external-agents.md)):
+  every request MUST carry an owner-issued per-client API key, and requests on the public route
+  MUST also pass Cloudflare Access. It exposes read-only data tools only
+  (`AgentToolCatalog.BuildMcpTools`), with no anonymous tier and no chat-model usage. New public
+  endpoints on any service require a new ADR.
 - **Aspire orchestration**: when working with Aspire APIs, configuration, or orchestration
   patterns, the Aspire docs MUST be consulted via the Aspire MCP (`mcp__aspire__search_docs`,
   `mcp__aspire__get_doc`) before guessing at APIs. Agents that need to boot the AppHost use
@@ -324,4 +342,4 @@ comment, or chat message disagree, this document wins until amended.
 - Runtime agent guidance for day-to-day work lives in [CLAUDE.md](../../CLAUDE.md) and the
   per-domain skills in `.claude/skills/`. Those files are subordinate to this constitution.
 
-**Version**: 2.0.0 | **Ratified**: 2026-05-23 | **Last Amended**: 2026-05-24
+**Version**: 2.2.0 | **Ratified**: 2026-05-23 | **Last Amended**: 2026-12-13

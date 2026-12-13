@@ -1,6 +1,6 @@
 # ADR-017: Internal API Service Token
 
-**Status:** Proposed — 2026-12-12; design under review in [specs/049](../../specs/049-mcp-server-external-agents/spec.md). On acceptance, ADR-001 is marked Superseded.
+**Status:** Accepted — 2026-12-13; implemented on branch `049-mcp-server-external-agents` (`ApiService/Features/InternalAuth`, compose `INTERNAL_API_TOKEN`). ADR-001 marked Superseded.
 **Date:** 2026-12-12
 **Decision maker:** Patrick Magee + Claude
 **Related:** [ADR-016 Public MCP Server for External Agents](016-public-mcp-server-for-external-agents.md), [ADR-009 Public Read-Only Corpus-Stats Surface](009-public-readonly-corpus-stats-surface.md), [Design-017 Aspire Publish/Deploy Workflow](../../specs/017-aspire-publish-deploy-workflow/spec.md), [Design-049 MCP Server for External Agents](../../specs/049-mcp-server-external-agents/spec.md)

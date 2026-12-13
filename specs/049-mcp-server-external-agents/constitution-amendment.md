@@ -1,6 +1,6 @@
 # Proposed constitution amendment: v2.1.0 → v2.2.0
 
-**Spec**: [spec.md](spec.md) · **Status**: Proposed. This is not yet applied to `.specify/memory/constitution.md`. It gets applied, with the CLAUDE.md rows, in the build PR once the owner approves.
+**Spec**: [spec.md](spec.md) · **Status**: Applied 2026-12-13 (constitution v2.2.0). Originally proposed as not yet applied to `.specify/memory/constitution.md`. It gets applied, with the CLAUDE.md rows, in the build PR once the owner approves.
 
 **Bump: MINOR.** Two things are materially expanded: the Authentication constraint, and a new bounded clause in Principle VII. No principle is removed or redefined.
 

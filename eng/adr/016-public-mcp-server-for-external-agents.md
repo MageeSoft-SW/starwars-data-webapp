@@ -1,6 +1,6 @@
 # ADR-016: Public MCP Server for External Agents
 
-**Status:** Proposed — 2026-12-12; design under review in [specs/049](../../specs/049-mcp-server-external-agents/spec.md). No code yet.
+**Status:** Accepted — 2026-12-13; implemented on branch `049-mcp-server-external-agents` (`src/StarWarsData.McpServer`, spec 049). Key issuance is the interim `eng/scripts/mcp-clients.js` until the Admin page ships (spec 049 Q1).
 **Date:** 2026-12-12
 **Decision maker:** Patrick Magee + Claude
 **Related:** [ADR-001 Internal API Authentication](001-internal-api-auth.md), [ADR-009 Public Read-Only Corpus-Stats Surface](009-public-readonly-corpus-stats-surface.md), [ADR-013 Consolidated Agent Tool Surface](013-consolidated-agent-tool-surface.md), [ADR-014 Agent Pre/Post Hooks and Output Guardrails](014-agent-pre-post-hooks-and-output-guardrails.md), [ADR-017 Internal API Service Token](017-internal-api-service-token.md), [Design-049 MCP Server for External Agents](../../specs/049-mcp-server-external-agents/spec.md)
@@ -66,7 +66,7 @@ The server uses the official C# SDK, `ModelContextProtocol.AspNetCore` 2.4.1. Th
 - **Limits:**
   - request body ≤ 64 KB;
   - each call runs under a 15 s timeout;
-  - oversized results are truncated with a `note`.
+  - a result over 256 KB is replaced by an error result (`result_too_large`, with a hint to narrow the query); truncating JSON would hand the caller a partial answer that looks complete.
 - **`ModelContextProtocol`** moves from 2.4.0 to 2.4.1 in every project that references it, so the versions stay aligned.
 
 ### 4. Tool surface
@@ -102,7 +102,7 @@ Names, descriptions and parameters are the agent tools' own. MCP introduces no s
 
 **Storage.** Keys are stored in `admin.mcp_clients`:
 
-- the key as `HMAC-SHA256(pepper, secret)`, where the pepper is the AppHost secret parameter `mcp-key-pepper`;
+- the key as `HMAC-SHA256(pepper, secret)`, where the pepper comes from the deploy host's `MCP_KEY_PEPPER` (compose `${MCP_KEY_PEPPER:?}`, never in the published template; Development falls back to a fixed local value);
 - `scopes` and `limits`;
 - an optional default continuity;
 - `expiresAt` (default 90 days) and `revokedAt`.
@@ -117,7 +117,7 @@ Names, descriptions and parameters are the agent tools' own. MCP introduces no s
 
 - A 401 response carries `WWW-Authenticate: Bearer` and gives no reason.
 - Failed attempts are throttled per IP.
-- The `Authorization` header is redacted from logs and traces.
+- The `Authorization` header never reaches logs or traces: McpServer has no HTTP request logging and the OpenTelemetry ASP.NET instrumentation does not record request headers (adding either requires redaction first).
 
 **Scopes.**
 
@@ -127,7 +127,7 @@ Names, descriptions and parameters are the agent tools' own. MCP introduces no s
 | `swdata:search.semantic` | `semantic_search`, which costs one OpenAI embedding per call. |
 
 - A `ListToolsFilters` request filter hides the tools a client isn't entitled to.
-- A `CallToolFilters` filter answers calls to those tools with 403 `insufficient_scope`.
+- A `CallToolFilters` filter refuses calls to those tools with a JSON-RPC error (`InvalidRequest`, message `insufficient_scope: …`) before the tool runs. HTTP 403 + `WWW-Authenticate: insufficient_scope` is the OAuth step-up signal, which only becomes meaningful with the OAuth scheme.
 
 **Issuance.** Keys are issued, rotated and revoked only by the site owner, from an Admin page. The full key is shown once. There is no anonymous tier, no self-service sign-up and no trial key.
 
@@ -152,7 +152,7 @@ The authentication layer is a policy scheme with a single claims and scope model
 - A public caller therefore needs two independent credentials.
 - If routing a path on a shared hostname proves troublesome, the fallback hostname is `mcp.swdata.ai`.
 
-**Internal path.** On-host agents join a user-defined Docker network, `swdata-mcp`, that `mcpserver` is attached to, and call `http://mcpserver:8080/mcp`.
+**Internal path.** On-host agents join a user-defined Docker network, `swdata-mcp`, that `mcpserver` is attached to, and call `http://mcpserver:<MCPSERVER_PORT>/mcp`.
 
 - The Access-JWT check is skipped only for requests that arrive from that network's configured subnet.
 - The API key is always required.

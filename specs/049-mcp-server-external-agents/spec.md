@@ -2,7 +2,7 @@
 
 **Feature Branch**: `t3/design-swdata-mcp-server`
 **Created**: 2026-12-12
-**Status**: Draft — design under owner review; no code yet
+**Status**: In Progress — design approved 2026-12-13; US4, US1, US2 and US3 (limits, caps, audit) implemented on `049-mcp-server-external-agents`; Admin key page (T032/T033) pending Q1; deploy + OpenClaw wiring are later phases
 **Related**: [plan.md](plan.md) · [research.md](research.md) · [data-model.md](data-model.md) · [contracts/](contracts/) · [quickstart.md](quickstart.md) · [constitution-amendment.md](constitution-amendment.md) · [ADR-016](../../eng/adr/016-public-mcp-server-for-external-agents.md) · [ADR-017](../../eng/adr/017-internal-api-service-token.md) · [ADR-001](../../eng/adr/001-internal-api-auth.md) · [ADR-013](../../eng/adr/013-consolidated-agent-tool-surface.md) · [ADR-014](../../eng/adr/014-agent-pre-post-hooks-and-output-guardrails.md)
 **Input**: The owner asked: "look at the existing agent and its integration and tool calls, and how we may expose those to an external agent based on what is the best fit. Likely an MCP server with tools that needs some kind of authentication (we want to use the latest MCP 2.0 spec), stateless. Come up with the proper design and how it would work, then we build that, then we plug it into the OpenClaw agent." Later: "I think having MCP public is fine, but I want it to be authenticated and secure — I am not happy with someone using our MCP endpoint with 'free usage'."
 
@@ -102,9 +102,9 @@ The owner opens Admin `/mcp-clients` and creates a client called "openclaw-swdat
 
 ### Edge Cases
 
-- **A key valid for `swdata:kg.read` only calls `semantic_search` by name** (it's hidden from that client's `tools/list`): the result is 403 `insufficient_scope`.
-- **`keyword_search`'s description names `semantic_search`,** which a kg-only client cannot see. This is acceptable: the tool returns 403 with a clear message. The description is shared with the agents (ADR-013), so it isn't forked for MCP.
-- **A tool result larger than 256 KB** (for example `get_relationships` in `network` mode at `limit=100`): truncated, with `note: "truncated"`.
+- **A key valid for `swdata:kg.read` only calls `semantic_search` by name** (it's hidden from that client's `tools/list`): the call is refused with a JSON-RPC error `insufficient_scope` before the tool runs.
+- **`keyword_search`'s description names `semantic_search`,** which a kg-only client cannot see. This is acceptable: a call is refused with a clear `insufficient_scope` message. The description is shared with the agents (ADR-013), so it isn't forked for MCP.
+- **A tool result larger than 256 KB** (for example `get_relationships` in `network` mode at `limit=100`): replaced by an error result `result_too_large` asking the caller to narrow the query.
 - **A request carrying an `Origin` header** (a browser): refused with 403 unless the origin is allowlisted. The allowlist is empty by default.
 - **The OpenAI embeddings call fails:** `semantic_search` returns an error result, and the call doesn't count against the client's daily semantic cap.
 - **MongoDB is unavailable:** tool calls return error results; authentication fails closed (401) when the client lookup can't reach the database and the cache has expired.
