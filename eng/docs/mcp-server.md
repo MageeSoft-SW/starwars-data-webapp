@@ -10,6 +10,17 @@
 
 All of these come from the deploy host's `.env`, filled from 1Password. None of them is in the published template.
 
+**Masters in 1Password** (Unraid vault, tag `swdata`):
+
+- `swdata - internal api token`
+- `swdata - mcp key pepper`
+- one `swdata - mcp key - <client-id>` per issued key, e.g. `swdata - mcp key - openclaw-swdata`
+
+**Writing to the vault.** Use 1Password Connect on Tower (`http://192.168.1.102:8099`) with the **tower-dev** Connect token (read/write; `OP_CONNECT_TOKEN` on the dev machine).
+
+- The OpenClaw `connect-token` is read-only.
+- The Unraid service accounts are shared with the agents and are often rate-limited.
+
 | Variable | Used by | Required | Purpose |
 | --- | --- | --- | --- |
 | `MCP_KEY_PEPPER` | mcpserver (and Admin, once the key page ships) | yes — compose refuses to start | HMAC pepper for key hashes. Changing it invalidates every key. |
