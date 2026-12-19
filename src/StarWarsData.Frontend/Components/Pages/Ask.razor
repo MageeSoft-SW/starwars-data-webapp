@@ -288,7 +288,7 @@
                 <MudAlert Severity="Severity.Error" Dense="true">@_cookieError</MudAlert>
             }
             @* Input row — single responsive layout: auto-growing text field + icon-only send button. *@
-            <EditForm Model="_model" OnValidSubmit="SubmitAsync">
+            <EditForm Model="_model" OnValidSubmit="SubmitAsync" class="chat-composer">
                 <DataAnnotationsValidator />
                 <div class="d-flex gap-1 align-center">
                     <MudTextField @bind-Value="_model.Prompt"

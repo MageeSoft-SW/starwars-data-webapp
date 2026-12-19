@@ -97,7 +97,24 @@ public class SubmissionAuditTests
             new { role = "user", content = "[CONTINUITY: Both] [PAGE: galaxy-map] [SELECTION: private context] " + text },
         };
         if (continuation)
-            messages.Add(new { role = "tool", content = "private tool result" });
+        {
+            var function = new { name = "sp4_open_galaxy_timeline", arguments = """{"year":382,"era":"BBY"}""" };
+            var call = new
+            {
+                id = "call_1",
+                type = "function",
+                function,
+            };
+            messages.Add(new { role = "assistant", toolCalls = new[] { call } });
+            messages.Add(
+                new
+                {
+                    role = "tool",
+                    toolCallId = call.id,
+                    content = "Opening the timeline at 382 BBY.",
+                }
+            );
+        }
         return new { messages, draft = "private draft" };
     }
 
