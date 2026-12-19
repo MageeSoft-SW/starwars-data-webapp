@@ -219,3 +219,21 @@ Four new `SettingsOptions` values; no literals remain in the vector-search path:
 - An index switch is zero-downtime: build the new index under another name, check it with the Admin recall gate, flip `ChunksVectorIndexName`, then drop the old index. The drop refuses the active index.
 - Runbook and measurements: [rollout.md](../../specs/047-embedding-footprint-research/rollout.md).
 
+
+## Model and price audit, 2026-12-19 (#84)
+
+The [OpenAI API catalog](https://developers.openai.com/api/docs/models) and the local Codex catalog both list these four GPT-6 aliases. The Codex list does not establish project API entitlement. A read-only check of the running Admin, ApiService and Frontend containers found no Settings environment overrides for model, effort or tier. Admin now inherits the shared timeline default.
+
+Standard USD per million tokens for short requests, from the [pricing table](https://developers.openai.com/api/docs/pricing) and model cards.
+
+| API model | Input | Cached input | Output | Decision |
+| --- | ---: | ---: | ---: | --- |
+| [gpt-6-luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 0.10 | 0.01 | 0.50 | Keep all four production defaults. Current high-volume model, supports Responses, structured output, tools, none and medium. |
+| [gpt-6.1-terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) | 1 | 0.05 | 5 | Candidate for a measured timeline comparison. Ten times Luna's input and output rates. |
+| [gpt-6.2-sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | 2 | 0.10 | 10 | Rejects none and lacks Flex. |
+| [gpt-6.3-astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) | 8 | 0.40 | 40 | Fixed effort starts at low. No demonstrated gain here to justify 80× Luna rates. |
+| [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | 0.75 | 0.075 | 4.50 | Eval judge only. Keep the independent baseline until a cheaper judge shows agreement on scored examples. Historical provenance and wire fixtures remain unchanged. |
+
+Above 272,000 input tokens the four GPT-6 rows charge double input and cache rates and 1.5× output for the full request. EvalPricing estimates Standard token costs, excluding cache writes, regional premiums and service-tier adjustments. [Flex](https://developers.openai.com/api/docs/guides/flex-processing) still halves Luna rates but is winding down. Keep Standard fallback and revisit when a retirement date is published.
+
+The [timeline change](../../specs/051-timeline-evidence/spec.md) uses the same model, tier and number of calls. No live model comparison was run for this audit.

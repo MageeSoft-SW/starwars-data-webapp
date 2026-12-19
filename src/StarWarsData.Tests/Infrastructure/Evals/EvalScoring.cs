@@ -664,8 +664,11 @@ public static class EvalPricing
     {
         var prices = new Dictionary<string, (double, double, double)>(StringComparer.OrdinalIgnoreCase)
         {
-            // Derived from ADR-012 (2026-11-28 amendment): gpt-6-luna Flex is $0.05/$0.25 = ½ Standard.
+            // Standard rates and long-context rules verified in ADR-012 (2026-12-19).
             ["gpt-6-luna"] = (0.10, 0.01, 0.50),
+            ["gpt-6.1-terra"] = (1.00, 0.05, 5.00),
+            ["gpt-6.2-sol"] = (2.00, 0.10, 10.00),
+            ["gpt-6.3-astra"] = (8.00, 0.40, 40.00),
             ["gpt-5.4-mini"] = (0.75, 0.075, 4.50),
         };
         foreach (var entry in (Environment.GetEnvironmentVariable("EVAL_PRICES") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -686,10 +689,21 @@ public static class EvalPricing
     public static double? Estimate(string model, long input, long cachedInput, long output)
     {
         // Longest-prefix match so dated snapshots ("gpt-6-luna-2026-10-01") price like their family.
-        var key = Prices.Keys.Where(k => model.StartsWith(k, StringComparison.OrdinalIgnoreCase)).OrderByDescending(k => k.Length).FirstOrDefault();
+        var key = Prices
+            .Keys.Where(k =>
+                model.Equals(k, StringComparison.OrdinalIgnoreCase)
+                || (
+                    model.StartsWith(k + "-", StringComparison.OrdinalIgnoreCase)
+                    && DateOnly.TryParseExact(model.AsSpan(k.Length + 1), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _)
+                )
+            )
+            .OrderByDescending(k => k.Length)
+            .FirstOrDefault();
         if (key is null)
             return null;
         var (i, c, o) = Prices[key];
+        if (input > 272_000 && key is "gpt-6-luna" or "gpt-6.1-terra" or "gpt-6.2-sol" or "gpt-6.3-astra")
+            (i, c, o) = (2 * i, 2 * c, 1.5 * o);
         return (Math.Max(0, input - cachedInput) * i + cachedInput * c + output * o) / 1_000_000d;
     }
 

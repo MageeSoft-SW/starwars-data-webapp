@@ -191,6 +191,8 @@ public class OfflineSurfaceEvalTests
                     tier = EvalMetrics.ServiceTier,
                     sources = result.SourceCount,
                     events = result.Events.Count,
+                    eventsWithEvidence = result.Events.Count(e => !string.IsNullOrWhiteSpace(e.Evidence)),
+                    eventsWithContext = result.Events.Count(e => !string.IsNullOrWhiteSpace(e.PrecedingContext)),
                     eventsWithYear = result.Events.Count(e => e.Year is not null),
                     batchFailures = result.BatchFailures,
                     workflowFailures = result.Failures.Count,

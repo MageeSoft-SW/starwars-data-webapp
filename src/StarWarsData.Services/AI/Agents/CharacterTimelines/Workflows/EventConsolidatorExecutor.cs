@@ -43,11 +43,8 @@ internal sealed class EventConsolidatorExecutor : Executor<string, string>
 
         _logger.LogInformation("Consolidating {EventCount} events for {Title}", events.Count, characterTitle);
 
-        // Tight deduplication key: events are considered duplicates when they share
-        // (eventType, bucketed year, normalised location). This catches the common case
-        // where two batches extracted the same battle/mission with slightly different wording,
-        // which the old "exact description string" key never matched.
-        var deduplicated = events.GroupBy(e => DedupKey(e)).Select(g => g.OrderByDescending(ScoreCompleteness).First()).ToList();
+        // Two missions can share a date and location. Leave semantic matches to review.
+        var deduplicated = Consolidate(events);
 
         var removed = events.Count - deduplicated.Count;
 
@@ -77,8 +74,11 @@ internal sealed class EventConsolidatorExecutor : Executor<string, string>
         return $"Consolidated {events.Count} → {deduplicated.Count} events for {characterTitle}";
     }
 
+    internal static List<ExtractedEvent> Consolidate(IEnumerable<ExtractedEvent> events) =>
+        events.GroupBy(DedupKey).Select(g => g.OrderByDescending(e => e.Evidence is not null).ThenByDescending(ScoreCompleteness).First()).ToList();
+
     /// <summary>
-    /// Build a semantic dedup key: (eventType, year-bucket, normalised-location).
+    /// Build a semantic dedup key: (eventType, year-bucket, normalised-location, headline).
     /// Year bucket is the rounded integer year with demarcation, so "22 BBY" and "22.5 BBY" collide.
     /// Location is lower-cased and stripped of leading articles.
     /// For undated events, we fall back to a trimmed description prefix so at least exact repeats collapse.
@@ -92,7 +92,7 @@ internal sealed class EventConsolidatorExecutor : Executor<string, string>
         {
             var yearKey = (int)Math.Round(e.Year.Value);
             var dem = (e.Demarcation ?? "").Trim().ToUpperInvariant();
-            return $"{typeKey}|{yearKey}{dem}|{location}";
+            return $"{typeKey}|{yearKey}{dem}|{location}|{e.Description.Trim().ToLowerInvariant()}";
         }
 
         // Undated: fall back to normalised first 60 chars of description.

@@ -570,7 +570,18 @@ public class EvalScoringTests
     {
         Assert.IsNull(EvalPricing.Estimate("some-future-model", 1000, 0, 10));
         Assert.AreEqual(EvalPricing.Estimate("gpt-6-luna", 1_000_000, 0, 0), EvalPricing.Estimate("gpt-6-luna-2026-10-01", 1_000_000, 0, 0));
-        Assert.AreEqual(0.10, EvalPricing.Estimate("gpt-6-luna", 1_000_000, 0, 0)!.Value, 1e-9);
+        Assert.IsNull(EvalPricing.Estimate("gpt-6-luna-unknown", 1000, 0, 10));
+    }
+
+    [TestMethod]
+    [DataRow("gpt-6-luna", 0.10, 0.01, 0.50)]
+    [DataRow("gpt-6.1-terra", 1.00, 0.05, 5.00)]
+    [DataRow("gpt-6.2-sol", 2.00, 0.10, 10.00)]
+    [DataRow("gpt-6.3-astra", 8.00, 0.40, 40.00)]
+    public void Pricing_LongContextAppliesToEntireRequest(string model, double input, double cached, double output)
+    {
+        Assert.AreEqual(0.172 * input + 0.1 * cached + 0.01 * output, EvalPricing.Estimate(model, 272_000, 100_000, 10_000)!.Value, 1e-9);
+        Assert.AreEqual(0.344002 * input + 0.2 * cached + 0.015 * output, EvalPricing.Estimate(model, 272_001, 100_000, 10_000)!.Value, 1e-9);
     }
 
     [TestMethod]
