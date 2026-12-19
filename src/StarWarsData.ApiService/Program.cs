@@ -65,6 +65,7 @@ builder
     .AddSingleton<StarWarsData.Services.AI.Agents.Holocron.HolocronStalenessService>()
     .AddSingleton<HolocronAgent>()
     .AddSingleton<HolocronJobService>()
+    .AddSingleton<StarWarsData.Services.AI.Agents.Holocron.HolocronAdditionsService>()
     .AddSingleton<StarWarsData.Services.AI.Agents.Holocron.HolocronEnhancementTracker>()
     .AddSingleton<StarWarsData.Services.AI.Agents.Holocron.HolocronAuditService>()
     .AddScoped<StarWarsData.Services.AI.Agents.Holocron.HolocronVerifierService>()

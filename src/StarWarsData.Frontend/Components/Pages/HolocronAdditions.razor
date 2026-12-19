@@ -1,0 +1,123 @@
+@page "/holocron/additions"
+@inject IHttpClientFactory HttpClientFactory
+@inherits FilterAwarePage
+@using StarWarsData.Models.Holocron
+
+<PageTitle>Holocron Additions — Star Wars Data</PageTitle>
+<HeadContent>
+    <meta name="description" content="What the Holocron AI adds beyond infoboxes: distinct new knowledge-graph edges and attributes drawn from article text, with explicit baselines and percentages." />
+</HeadContent>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="my-4 px-4">
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+        <MudIcon Icon="@Icons.Material.Filled.PostAdd" Size="Size.Large" Color="Color.Tertiary" />
+        <MudText Typo="Typo.h4" HtmlTag="h1">Holocron Additions</MudText>
+    </MudStack>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+        The Holocron AI reads article text and proposes edges and attributes the infoboxes do not contain. Each addition is
+        counted once per distinct edge or attribute, only while its evidence still holds (Active), and only if the base graph
+        still lacks it. These counts compare against the infobox-derived graph; they say nothing about how correct or complete
+        the wiki itself is.
+    </MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error
+            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="LoadAsync" Class="ml-2">Retry</MudButton>
+        </MudAlert>
+    }
+    else if (_summary is null)
+    {
+        <MudProgressLinear Indeterminate="true" aria-label="Loading Holocron additions" Class="my-4" />
+    }
+    else if (_summary.Edges.EnrichmentRows == 0 && _summary.Attributes.EnrichmentRows == 0)
+    {
+        <MudPaper Outlined="true" Class="pa-6 text-center">
+            <MudIcon Icon="@Icons.Material.Filled.Inbox" Size="Size.Large" Color="Color.Secondary" />
+            <MudText Typo="Typo.h6" Class="mt-2">No article-derived additions yet</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                There are no Active Holocron enrichments that add an edge or an attribute@(_summary.Continuity is null ? "" : $" for {_summary.Continuity}").
+                Runs and their results are listed on the <MudLink Href="/holocron/jobs">Holocron Jobs</MudLink> page.
+            </MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <MudGrid Spacing="3" Class="mb-3">
+            <MudItem xs="12" md="6">
+                <HolocronAdditionCard Title="Additional edges" Icon="@Icons.Material.Filled.Share" Metric="_summary.Edges"
+                                      Unit="edges" BreakdownTitle="Most common labels" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <HolocronAdditionCard Title="Attributes missing from infoboxes" Icon="@Icons.Material.Filled.ListAlt" Metric="_summary.Attributes"
+                                      Unit="attributes" BreakdownTitle="Most common attributes" />
+            </MudItem>
+        </MudGrid>
+
+        <MudPaper Outlined="true" Class="pa-3 mb-3">
+            <MudText Typo="Typo.subtitle2">How the percentage is calculated</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@_summary.PercentageNote</MudText>
+        </MudPaper>
+
+        <MudPaper Outlined="true" Class="pa-3 mb-3">
+            <MudText Typo="Typo.subtitle2">Refinements, not counted as additions</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                Distinct targets the Holocron refined without adding a new edge or attribute:
+                @_summary.Refinements.ExtraValuesOnExistingAttributes.ToString("N0") attributes with extra values,
+                @_summary.Refinements.AnnotatedEdges.ToString("N0") annotated edges,
+                @_summary.Refinements.EdgeYearsFilled.ToString("N0") edges with missing years filled.
+            </MudText>
+        </MudPaper>
+
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            Computed @_summary.GeneratedAt.ToString("u")@(_summary.LatestEnrichmentAt is { } latest ? $" · latest Active enrichment {latest:u}" : "") · cached for a few minutes
+        </MudText>
+    }
+</MudContainer>
+
+@code {
+    HolocronAdditionsSummary? _summary;
+    string? _error;
+    CancellationTokenSource? _cts;
+
+    HttpClient Api => HttpClientFactory.CreateClient("StarWarsData");
+
+    protected override async Task OnInitializedAsync()
+    {
+        base.OnInitialized();
+        await LoadAsync();
+    }
+
+    protected override async Task OnGlobalFilterChangedAsync() => await LoadAsync();
+
+    async Task LoadAsync()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        var cts = _cts = new CancellationTokenSource();
+        _summary = null;
+        _error = null;
+        try
+        {
+            var continuity = GlobalFilterService.GetContinuityQueryParam();
+            var url = string.IsNullOrEmpty(continuity) ? "api/holocron/additions" : $"api/holocron/additions?continuity={Uri.EscapeDataString(continuity)}";
+            var result = await Api.GetFromJsonAsync<HolocronAdditionsSummary>(url, cts.Token);
+            if (!cts.IsCancellationRequested)
+                _summary = result;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            if (!cts.IsCancellationRequested)
+                _error = "Couldn't load the Holocron additions. The data service may be unavailable.";
+        }
+    }
+
+    protected override ValueTask OnDisposeAsync()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}
