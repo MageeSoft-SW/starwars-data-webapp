@@ -205,6 +205,7 @@ app.Use(
             var caller = context.RequestServices.GetRequiredService<IInternalCaller>();
             var userId = caller.UserId;
             var isAuthenticated = caller.IsAuthenticated;
+            context.Items[StarWarsData.Services.Chat.CopilotTraces.CopilotTraceMiddleware.AuthenticatedKey] = isAuthenticated;
             var hasByok = false;
 
             if (isAuthenticated)
@@ -246,7 +247,7 @@ app.Use(
     }
 );
 
-// Metadata-only trace of each Copilot request (tool sequence, counts, page, timings) for
+// Metadata-only trace of each Ask or Copilot request (tool sequence, counts, page, timings) for
 // answer-quality analysis — no message text, no user id. Observes via the buffered body and the
 // GenAI telemetry spans; it never touches the agent pipeline. Spec 046 FR-7.
 app.Use(StarWarsData.Services.Chat.CopilotTraces.CopilotTraceMiddleware.InvokeAsync);

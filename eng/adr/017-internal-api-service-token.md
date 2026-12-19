@@ -54,7 +54,7 @@ ADR-001's reasons for rejecting JWT forwarding still hold: `GetTokenAsync` is un
    - In Development, an empty configured token disables the check, which keeps `dotnet run` and the Unit tier working. Outside Development, an empty token **fails startup**.
 5. **One accessor for identity.** `IInternalCaller` exposes `UserId`, `Roles`, `IsAdmin` and `IsAuthenticated`, read from the headers only after the middleware has accepted the token.
    - It replaces the inline parsing in `Program.cs` and `SearchController.cs`.
-   - The `[FromHeader(Name = "X-User-Id")]` controller parameters, `ByokChatClient`, `ReasoningEffortChatClient` and `CopilotTraceRecorder` all keep reading the header. The middleware now guarantees the header comes from a trusted caller.
+   - The `[FromHeader(Name = "X-User-Id")]` controller parameters, `ByokChatClient` and `ReasoningEffortChatClient` keep reading the trusted header. The Ask and Copilot trace recorder receives only the `IsAuthenticated` flag from the rate limiter.
 6. **The Admin app is not a client.** It references ApiService only for service discovery and makes no HTTP calls to it. If it ever does, it uses the same token.
 
 ## Alternatives considered

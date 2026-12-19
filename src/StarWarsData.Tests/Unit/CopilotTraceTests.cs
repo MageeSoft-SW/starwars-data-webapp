@@ -330,20 +330,83 @@ public class CopilotTraceTests
     }
 
     [TestMethod]
-    public async Task Disabled_WritesNothing_AndOtherEndpointsAreNeverTraced()
+    public async Task Disabled_WritesNothingOnEitherSurface()
     {
         var model = new ScriptedModel(_ => [new TextContent("ok")]);
         await using (var disabled = await TraceHost.StartAsync(model, [], enabled: false))
         {
             await DrainAsync(disabled.CreateCopilotClient(null), "[CONTINUITY: Both] hello");
+            await DrainAsync(disabled.CreateClient("kernel/stream", null), PrivatePrompt);
             await Task.Delay(150, Ct);
             Assert.IsEmpty(disabled.Sink.Traces);
         }
+    }
 
-        await using var host = await TraceHost.StartAsync(model, []);
-        await DrainAsync(host.CreateClient("kernel/stream", null), "[CONTINUITY: Both] [PREFER: auto] hello");
-        await Task.Delay(150, Ct);
-        Assert.IsEmpty(host.Sink.Traces, "/kernel/stream (Ask) is persisted through chat.sessions, not Copilot traces");
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow(UserId)]
+    public async Task Ask_RecordsOnlyMetadata(string? userId)
+    {
+        await using var host = await TraceHost.StartAsync(new ScriptedModel(_ => [new TextContent(PrivateAnswer)]), []);
+        await DrainAsync(host.CreateClient("kernel/stream", userId), $"[CONTINUITY: Both] [PREFER: auto] [PAGE: {PrivateSelection}] {PrivatePrompt}");
+        var trace = (await host.Sink.WaitForAsync(1, Ct)).Single();
+        Assert.AreEqual("ask", trace.Surface);
+        Assert.AreEqual(userId != null, trace.Authenticated);
+        Assert.IsFalse(trace.Continuation);
+        Assert.AreEqual(PrivatePrompt.Length, trace.PromptChars);
+        Assert.AreEqual(CopilotTraceOutcomes.Completed, trace.Outcome);
+        var bson = trace.ToBsonDocument().ToJson();
+        foreach (var secret in new[] { PrivatePrompt, PrivateAnswer, PrivateSelection, UserId })
+            Assert.DoesNotContain(secret, bson);
+    }
+
+    [TestMethod]
+    [DataRow("kernel", "ask", false)]
+    [DataRow("kernel", "ask", true)]
+    [DataRow("copilot", "copilot", false)]
+    [DataRow("copilot", "copilot", true)]
+    public async Task InterruptedSubmission_IsRecordedOnce(string route, string surface, bool signedIn)
+    {
+        var sink = new WaitableSink();
+        await using var services = new ServiceCollection()
+            .AddSingleton<ICopilotTraceSink>(sink)
+            .AddSingleton(Options.Create(new SettingsOptions { CopilotTraceRetentionDays = 7 }))
+            .BuildServiceProvider();
+        var ctx = new DefaultHttpContext { RequestServices = services };
+        ctx.Request.Method = "POST";
+        ctx.Request.Path = $"/{route}/stream";
+        ctx.Items[CopilotTraceMiddleware.AuthenticatedKey] = signedIn;
+        ctx.Request.Body = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(new { messages = new[] { new { role = "user", content = PrivatePrompt } } }));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CopilotTraceMiddleware.InvokeAsync(ctx, c =>
+            {
+                c.RequestAborted = new CancellationToken(true);
+                throw new OperationCanceledException(c.RequestAborted);
+            }));
+        var trace = sink.Traces.Single();
+        Assert.AreEqual(surface, trace.Surface);
+        Assert.AreEqual(signedIn, trace.Authenticated);
+        Assert.AreEqual(CopilotTraceOutcomes.Cancelled, trace.Outcome);
+        Assert.AreEqual(PrivatePrompt.Length, trace.PromptChars);
+        Assert.AreEqual(trace.CreatedAt.AddDays(7), trace.ExpiresAt);
+        Assert.DoesNotContain(PrivatePrompt, trace.ToBsonDocument().ToJson());
+    }
+
+    [TestMethod]
+    [DataRow("/kernel/stream", """{"draft":"unsent"}""")]
+    [DataRow("/copilot/stream", """{"messages":[{"role":"user","content":""}]}""")]
+    [DataRow("/kernel/stream", """{"messages":[""")]
+    [DataRow("/api/ChatSessions/summarize", """{"messages":[{"role":"user","content":"synthetic"}]}""")]
+    public async Task NonSubmissions_AreIgnored(string path, string json)
+    {
+        var sink = new WaitableSink();
+        await using var services = new ServiceCollection().AddSingleton<ICopilotTraceSink>(sink).AddSingleton(Options.Create(new SettingsOptions())).BuildServiceProvider();
+        var ctx = new DefaultHttpContext { RequestServices = services };
+        ctx.Request.Method = "POST";
+        ctx.Request.Path = path;
+        ctx.Request.Body = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+        await CopilotTraceMiddleware.InvokeAsync(ctx, _ => Task.CompletedTask);
+        Assert.IsEmpty(sink.Traces);
+        Assert.AreEqual(0L, ctx.Request.Body.Position);
     }
 
     [TestMethod]
@@ -485,6 +548,7 @@ public class CopilotTraceTests
                 {
                     if (ctx.Request.Method == "POST")
                     {
+                        ctx.Items[CopilotTraceMiddleware.AuthenticatedKey] = ctx.Request.Headers.ContainsKey("X-User-Id");
                         ctx.Request.EnableBuffering();
                         using var doc = await JsonDocument.ParseAsync(ctx.Request.Body, default, ctx.RequestAborted);
                         if (doc.RootElement.TryGetProperty("threadId", out var t) && t.ValueKind == JsonValueKind.String)

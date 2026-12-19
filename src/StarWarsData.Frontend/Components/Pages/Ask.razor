@@ -848,7 +848,9 @@
         _loading = true;
 
         // UI bubble shows raw prompt; the wire-format message carries the envelope.
-        _conversation.Add(new ConversationMessage { Role = ConversationRole.User, Text = userPrompt });
+        var submitted = new ConversationMessage { Role = ConversationRole.User, Text = userPrompt };
+        _conversation.Add(submitted);
+        var submittedCount = _conversation.Count;
 
         var continuity = GlobalFilterService.GetContinuityQueryParam() ?? "Both";
         var envelopedContent = ChatEnvelope.Compose($"[CONTINUITY: {continuity}] [PREFER: {_selectedMode}]", userPrompt, _thinkHarder && ThinkHarderAvailable);
@@ -868,6 +870,7 @@
         await ScrollToBottom();
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        var completed = false;
 
         try
         {
@@ -919,8 +922,7 @@
                     msg.IsExpanded = false;
             }
 
-            // Auto-save session
-            await SaveCurrentSessionAsync(userPrompt);
+            completed = true;
         }
         catch (OperationCanceledException)
         {
@@ -966,6 +968,8 @@
         }
         finally
         {
+            // Keep submitted questions even if the stream fails. Never read the next draft.
+            await SaveCurrentSessionAsync(submitted, submittedCount, completed);
             _loading = false;
             _reasoning = false;
             StateHasChanged();
@@ -1241,16 +1245,19 @@
 
     // ── Session management ──
 
-    private async Task SaveCurrentSessionAsync(string userPrompt)
+    private async Task SaveCurrentSessionAsync(ConversationMessage submitted, int submittedCount, bool completed)
     {
         try
         {
-            // Generate an AI-summarized 3-4 word title only for new sessions
-            var title = _currentSessionId is null
-                ? await ChatHistory.SummarizeTitleAsync(userPrompt)
-                : "";
-
-            var messages = BuildSessionMessages();
+            // A session switch during streaming or title generation must not overwrite another chat.
+            bool StillActive() => _conversation.Count >= submittedCount && ReferenceEquals(_conversation[submittedCount - 1], submitted);
+            if (!StillActive()) return;
+            var userPrompt = submitted.Text!;
+            var title = _currentSessionId is not null ? ""
+                : completed ? await ChatHistory.SummarizeTitleAsync(userPrompt)
+                : ChatHistoryService.FallbackTitle(userPrompt);
+            if (!StillActive()) return;
+            var messages = BuildSessionMessages(completed ? _conversation.Count : submittedCount);
 
             if (_isAuthenticated && _userId is not null)
             {
@@ -1291,11 +1298,11 @@
         catch { }
     }
 
-    private List<ChatSessionMessage> BuildSessionMessages()
+    private List<ChatSessionMessage> BuildSessionMessages(int count)
     {
         var messages = new List<ChatSessionMessage>();
 
-        foreach (var msg in _conversation)
+        foreach (var msg in _conversation.Take(count))
         {
             switch (msg.Role)
             {

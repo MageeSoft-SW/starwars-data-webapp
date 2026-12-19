@@ -198,7 +198,7 @@ public class GoldenSetEvalTests
         if (cases.Any(c => c.Surface == EvalSurface.Copilot))
         {
             await Task.Delay(250, ct); // traces are written fire-and-forget after each response
-            var traced = host.CopilotTraces.Traces;
+            var traced = host.CopilotTraces.Traces.Where(t => t.Surface == "copilot").ToList();
             var observed = results.Where(r => r.Case.Surface == EvalSurface.Copilot).SelectMany(r => r.Scores).Sum(s => s.ToolCalls);
             Console.WriteLine($"[EVALS] copilot traces: {traced.Count} request row(s), {traced.Sum(t => t.ServerToolCalls.Count)} server tool call(s) recorded vs {observed} observed over the wire");
         }

@@ -304,7 +304,7 @@ public class SettingsOptions
     // ── Copilot traces (spec 046 FR-7) ──
 
     /// <summary>
-    /// Persist one metadata-only trace per Copilot request to <c>chat.copilot_traces</c> (tool
+    /// Persist one metadata-only trace per Ask or Copilot request to <c>chat.copilot_traces</c> (tool
     /// sequence, counts, page, timings, token usage). Never stores message text or a user id.
     /// </summary>
     public bool CopilotTracesEnabled { get; set; } = true;
@@ -463,7 +463,7 @@ public static class Collections
     public const string UserSettings = "chat.user_settings";
 
     /// <summary>
-    /// Behavioural metadata for Copilot turns (tool sequence, counts, page, timings) — no user
+    /// Behavioural metadata for Ask and Copilot turns (tool sequence, counts, page, timings) — no user
     /// text and no user id. TTL-expired. See <c>CopilotTrace</c> and spec 046.
     /// </summary>
     public const string CopilotTraces = "chat.copilot_traces";

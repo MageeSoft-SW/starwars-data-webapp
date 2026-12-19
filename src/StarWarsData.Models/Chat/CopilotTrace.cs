@@ -4,7 +4,7 @@ using MongoDB.Bson.Serialization.Attributes;
 namespace StarWarsData.Models.Entities;
 
 /// <summary>
-/// One request to the Copilot agent (<c>POST /copilot/stream</c>), reduced to <b>behavioural
+/// One request to Ask or Copilot, reduced to <b>behavioural
 /// metadata</b> for answer-quality analysis (spec 046 FR-7): which tools ran, how many, how long,
 /// on which page. Stored in <c>chat.copilot_traces</c>.
 /// <para>
@@ -32,7 +32,7 @@ public class CopilotTrace
     [BsonElement("expiresAt")]
     public DateTime ExpiresAt { get; set; }
 
-    /// <summary>Always <c>copilot</c> today; present so other surfaces can share the collection later.</summary>
+    /// <summary><c>ask</c> for Ask AI or <c>copilot</c> for SP-4.</summary>
     [BsonElement("surface")]
     public string Surface { get; set; } = "copilot";
 

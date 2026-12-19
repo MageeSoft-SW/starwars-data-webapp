@@ -15,7 +15,7 @@ using StarWarsData.Services.AI.RequestContext;
 namespace StarWarsData.Services.Chat.CopilotTraces;
 
 /// <summary>
-/// Records one privacy-safe <see cref="CopilotTrace"/> per <c>POST /copilot/stream</c>
+/// Records one privacy-safe <see cref="CopilotTrace"/> per submitted Ask or Copilot request
 /// (spec 046 FR-7 — Copilot conversations were not persisted anywhere, so there was nothing to
 /// analyse). Wired in <c>ApiService/Program.cs</c> after the envelope parser and the rate limiter.
 /// <para>
@@ -29,13 +29,13 @@ namespace StarWarsData.Services.Chat.CopilotTraces;
 /// </summary>
 public static class CopilotTraceMiddleware
 {
-    public static bool IsCopilotPost(HttpContext context) => context.Request.Method == "POST" && context.Request.Path.StartsWithSegments("/copilot/stream");
+    public static readonly object AuthenticatedKey = new();
 
     public static async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
         var settings = context.RequestServices.GetService<IOptions<SettingsOptions>>()?.Value;
         var sink = context.RequestServices.GetService<ICopilotTraceSink>();
-        if (!IsCopilotPost(context) || sink is null || settings is not { CopilotTracesEnabled: true })
+        if (!AguiEnvelopeParserMiddleware.IsAguiPost(context) || sink is null || settings is not { CopilotTracesEnabled: true })
         {
             await next(context);
             return;
@@ -51,13 +51,24 @@ public static class CopilotTraceMiddleware
         }
         catch (Exception ex) when (ex is JsonException or IOException or OperationCanceledException)
         {
-            // Best effort: an unreadable body still gets a (sparser) trace.
+            // An incomplete upload is not a submitted message.
         }
         finally
         {
             if (context.Request.Body.CanSeek)
                 context.Request.Body.Position = 0;
         }
+
+        if (facts.TurnIndex == 0 || (!facts.Continuation && facts.PromptChars == 0))
+        {
+            await next(context);
+            return;
+        }
+
+        var ask = context.Request.Path.StartsWithSegments("/kernel/stream");
+        // Ask has no page controls. Bracketed text in a question must never become page metadata.
+        if (ask)
+            facts = facts with { SubjectKind = null, HasSelection = false, ClientToolCalls = [] };
 
         var collector = new CopilotTraceCollector();
         var started = TimeProvider.System.GetUtcNow().UtcDateTime;
@@ -84,12 +95,15 @@ public static class CopilotTraceMiddleware
             if (outcome == CopilotTraceOutcomes.Completed && context.RequestAborted.IsCancellationRequested)
                 outcome = CopilotTraceOutcomes.Cancelled;
 
+            if (outcome == CopilotTraceOutcomes.Completed && context.Response.StatusCode >= 400)
+                outcome = CopilotTraceOutcomes.Error;
+
             var request = context.RequestServices.GetService<CurrentRequestContext>();
             var trace = CopilotTraceBuilder.Build(
                 facts,
                 request,
                 collector,
-                authenticated: !string.IsNullOrEmpty(context.Request.Headers["X-User-Id"].FirstOrDefault()),
+                authenticated: context.Items[AuthenticatedKey] is true,
                 byok: context.Items.TryGetValue("HasByok", out var b) && b is true,
                 statusCode: context.Response.StatusCode,
                 outcome,
@@ -97,6 +111,12 @@ public static class CopilotTraceMiddleware
                 createdAt: started,
                 retentionDays: settings.CopilotTraceRetentionDays
             );
+            if (ask)
+            {
+                trace.Surface = "ask";
+                trace.Page = null;
+                trace.SubjectId = null;
+            }
             var logger = context.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("CopilotTrace");
             _ = WriteAsync(sink, trace, logger);
         }

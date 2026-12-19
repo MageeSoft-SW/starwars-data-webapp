@@ -154,9 +154,11 @@ Known limits: answer checks are substring matches, so they catch a missing fact 
 
 **Environment: the vector index on `starwars-dev`.** Until 2026-11-28 the dev database had no `chunks_vector_index` on `search.chunks`, so `semantic_search` returned "No matching passages" for every query. The baseline of record ([eval-baseline.md](eval-baseline.md)) and the first integration run were taken in that state: their empty-result rate (33 % / 31 %) and their call counts on why/how questions are inflated by it. The index now exists (created with `ArticleChunkingService.CreateVectorIndexAsync`, the same definition as production, 808,042 chunks, READY). Run `integration-abc-vec` re-measured the integration code on the fixed index and is the like-for-like reference for anything after it ([eval-track-d.md](eval-track-d.md)). Check `db.getCollection("search.chunks").getSearchIndexes()` before trusting an empty-result number on a restored snapshot.
 
-## Copilot trace persistence
+## Ask and Copilot trace persistence
 
-Research found that Copilot conversations were stored nowhere, so the agent's real behaviour on that surface could not be analysed. Each `POST /copilot/stream` now writes one row to `chat.copilot_traces`.
+Ask (`POST /kernel/stream`, surface `ask`) and SP-4 (`POST /copilot/stream`, surface `copilot`) share `chat.copilot_traces`. Count submitted turns with `continuation: false`, grouped by surface, authenticated and BYOK flags, and outcome. A tool continuation is a separate request within the same turn. Requests rejected before the recorder, incomplete uploads and unsent drafts do not count. A cancelled stream can still produce a row because the write uses an independent cancellation token. Process termination or a database failure can lose a trace.
+
+Ask saves submitted questions to the existing history location even when streaming throws. Guest history stays in browser storage and signed-in history uses account-scoped `chat.sessions` with its existing export and deletion controls. An interrupted save stops at the submitted question and skips AI title generation. SP-4 has no server-side conversation history. Do not sum history rows and traces to estimate submissions, since history can also include imported sessions.
 
 **Decision: metadata only.** The Privacy page says the site stores "your Ask AI conversations" for signed-in users and, for anonymous visitors, only an in-memory IP address for rate limiting. Storing Copilot message text, even for signed-in users, is a new category of personal data. It would need a Privacy-page change, and the export and "Delete All My Data" endpoints would have to cover it. That is the owner's call, so this change stores no user-authored content at all.
 
@@ -183,7 +185,7 @@ Example analysis (mongosh, read-only):
 
 ```js
 db.getCollection("chat.copilot_traces").aggregate([
-  { $match: { createdAt: { $gte: new Date(Date.now() - 30 * 864e5) }, continuation: false } },
+  { $match: { surface: "copilot", createdAt: { $gte: new Date(Date.now() - 30 * 864e5) }, continuation: false } },
   { $group: { _id: "$page", turns: { $sum: 1 }, avgCalls: { $avg: { $size: "$serverToolCalls" } },
               emptyTurns: { $sum: { $cond: [{ $gt: ["$emptyResults", 0] }, 1, 0] } } } },
 ]);
