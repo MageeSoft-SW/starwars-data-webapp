@@ -303,6 +303,13 @@ builder
                 service.Environment["Settings__ChunksVectorIndexName"] = "${CHUNKS_VECTOR_INDEX:-chunks_vector_index}";
             }
 
+            // One opt-in controls the notice, guest cookie and API admission.
+            if (name is "apiservice" or "frontend")
+            {
+                service.Environment ??= [];
+                service.Environment["Settings__SubmissionAuditEnabled"] = "${SUBMISSION_AUDIT_ENABLED:-false}";
+            }
+
             // Migration container runs once and exits — don't restart it
             service.Restart = name == "mongodb-migrations" ? "no" : "unless-stopped";
             service.Labels ??= [];
@@ -324,6 +331,7 @@ builder
                     // comes from the host's INTERNAL_API_TOKEN (1Password → .env; never in the published
                     // template). `:?` makes `docker compose up` fail fast when it is missing.
                     service.Environment["Settings__InternalApiToken"] = ComposeSecrets.InternalApiToken;
+                    service.Environment["Settings__SubmissionRetentionDays"] = "${SUBMISSION_RETENTION_DAYS:-30}";
                     service.Ports = [];
                     service.Labels["net.unraid.docker.icon"] = "https://raw.githubusercontent.com/pjmagee/starwars-data/main/.github/icons/api.png";
                     break;

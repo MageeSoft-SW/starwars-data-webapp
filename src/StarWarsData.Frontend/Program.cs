@@ -12,6 +12,8 @@ using StarWarsData.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+var audit = new SubmissionNoticeSettings(builder.Configuration.GetValue<bool>("Settings:SubmissionAuditEnabled"));
+builder.Services.AddSingleton(audit);
 
 // Blazor Interactive Server runs all UI over a SignalR circuit. The default
 // MaximumReceiveMessageSize is 32 KB — any JSInterop call that pushes a larger
@@ -61,6 +63,7 @@ builder
     .AddAuthorizationBuilder();
 
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddSingleton(new GuestChatCookie(audit.Enabled));
 
 builder
     .Services.AddMudServices()
@@ -160,6 +163,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthorization();
+app.MapPost("/chat/guest-cookie", (HttpContext context, GuestChatCookie cookie) => cookie.Check(context));
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();

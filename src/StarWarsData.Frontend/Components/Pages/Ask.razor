@@ -2,7 +2,9 @@
 @page "/ask/{SessionId:guid}"
 @using AGUI.Client
 @using Microsoft.Extensions.AI
+@inject SubmissionNoticeSettings Audit
 @inject IHttpClientFactory HttpClientFactory
+@inject GuestChatCookie GuestCookie
 @inject ChatHistoryService ChatHistory
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
@@ -280,8 +282,13 @@
                 }
             </div>
 
+            <SubmissionNotice />
+            @if (_cookieError is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_cookieError</MudAlert>
+            }
             @* Input row — single responsive layout: auto-growing text field + icon-only send button. *@
-            <EditForm Model="_model" OnValidSubmit="SubmitAsync">
+            <EditForm Model="_model" OnValidSubmit="SubmitAsync" class="chat-composer">
                 <DataAnnotationsValidator />
                 <div class="d-flex gap-1 align-center">
                     <MudTextField @bind-Value="_model.Prompt"
@@ -325,11 +332,11 @@
             {
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Align="Align.Center" Class="mt-2 d-none d-lg-block">
                     <MudLink Href="/authentication/login" Underline="Underline.Always" Color="Color.Secondary">Sign in</MudLink>
-                    to save chat history, get more requests, and bring your own OpenAI key.
+                    to sync chat history, get more requests, and bring your own OpenAI key.
                 </MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Align="Align.Center" Class="mt-2 d-block d-lg-none">
                     <MudLink Href="/authentication/login" Underline="Underline.Always" Color="Color.Secondary">Sign in</MudLink>
-                    for history &amp; more requests
+                    to sync history &amp; get more requests
                 </MudText>
             }
 
@@ -436,9 +443,9 @@
 
     private AskModel _model = new();
     private bool _loading;
+    private string? _cookieError;
     private ElementReference _messagesContainer;
 
-    private IChatClient? _chatClient;
 
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
@@ -662,19 +669,6 @@
         // copilot drawer while /ask is active. Cleared in OnDisposeAsync.
         Layout.SetHideCopilot(true);
 
-        // AGUIChatClient is an IChatClient over the AGUI SSE protocol. The named
-        // "StarWarsData" HttpClient has the X-User-Id and rate-limit-body-capture
-        // handlers, plus resilience disabled so long SSE streams aren't cut by
-        // the default 30s timeout (Program.cs).
-        //
-        // No .UseFunctionInvocation() here — /ask has no client-side (frontend)
-        // tools; render_* and every other tool runs server-side in AskAIAgent.
-        // Server-executed tools still surface as FunctionCallContent /
-        // FunctionResultContent on the streaming response and drive the tool
-        // group + inline visualization.
-        var http = HttpClientFactory.CreateClient("StarWarsData");
-        _chatClient = new AGUIChatClient(new AGUIChatClientOptions(http, "kernel/stream"));
-
         ChatHistory.OnChange += OnChatHistoryChanged;
 
         if (AuthState is not null)
@@ -769,7 +763,6 @@
     {
         Layout.SetHideCopilot(false);
         ChatHistory.OnChange -= OnChatHistoryChanged;
-        (_chatClient as IDisposable)?.Dispose();
         return ValueTask.CompletedTask;
     }
 
@@ -841,14 +834,23 @@
 
     private async Task SubmitAsync()
     {
-        if (string.IsNullOrWhiteSpace(_model.Prompt) || _loading || _chatClient is null) return;
+        if (string.IsNullOrWhiteSpace(_model.Prompt) || _loading) return;
 
         var userPrompt = _model.Prompt.Trim();
-        _model.Prompt = "";
         _loading = true;
+        using var http = Http;
+        _cookieError = await GuestCookie.PrepareAsync(JS, http, _isAuthenticated, forSend: true);
+        if (_cookieError is not null || _model.Prompt?.Trim() != userPrompt)
+        {
+            _loading = false;
+            return;
+        }
+        _model.Prompt = "";
 
         // UI bubble shows raw prompt; the wire-format message carries the envelope.
-        _conversation.Add(new ConversationMessage { Role = ConversationRole.User, Text = userPrompt });
+        var submitted = new ConversationMessage { Role = ConversationRole.User, Text = userPrompt };
+        _conversation.Add(submitted);
+        var submittedCount = _conversation.Count;
 
         var continuity = GlobalFilterService.GetContinuityQueryParam() ?? "Both";
         var envelopedContent = ChatEnvelope.Compose($"[CONTINUITY: {continuity}] [PREFER: {_selectedMode}]", userPrompt, _thinkHarder && ThinkHarderAvailable);
@@ -868,12 +870,15 @@
         await ScrollToBottom();
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        var completed = false;
 
         try
         {
             var updates = new List<ChatResponseUpdate>();
 
-            await foreach (var update in _chatClient.GetStreamingResponseAsync(_chatMessages, options: null, cts.Token))
+            ChatSubmission.Mark(http, userPrompt.Length, Audit.Enabled);
+            using var chat = new AGUIChatClient(new AGUIChatClientOptions(http, "kernel/stream"));
+            await foreach (var update in chat.GetStreamingResponseAsync(_chatMessages, options: null, cts.Token))
             {
                 updates.Add(update);
                 ApplyReasoningState(update);
@@ -919,8 +924,7 @@
                     msg.IsExpanded = false;
             }
 
-            // Auto-save session
-            await SaveCurrentSessionAsync(userPrompt);
+            completed = true;
         }
         catch (OperationCanceledException)
         {
@@ -934,7 +938,7 @@
             // results through as strings (AguiWireContractTests scenario 2), so this
             // should no longer fire for that cause — kept so any future malformed
             // payload renders a friendly message instead of killing the turn.
-            Logger.LogError(jsonEx, "Ask streaming hit malformed JSON in a tool result");
+            Logger.LogError("Ask streaming hit malformed JSON in a tool result at byte {Position}", jsonEx.BytePositionInLine);
             _conversation.Add(new ConversationMessage
             {
                 Role = ConversationRole.Error,
@@ -957,15 +961,17 @@
         {
             var code = httpEx.StatusCode is { } sc ? $"({(int)sc})" : "";
             _conversation.Add(new ConversationMessage { Role = ConversationRole.Error, Text = $"Request failed {code}. Please try again.".Trim() });
-            Logger.LogError(httpEx, "Ask streaming request failed");
+            Logger.LogError("Ask streaming request failed {Status}", httpEx.StatusCode);
         }
         catch (Exception ex)
         {
             _conversation.Add(new ConversationMessage { Role = ConversationRole.Error, Text = $"Unexpected error: {ex.Message}" });
-            Logger.LogError(ex, "Ask streaming call threw");
+            Logger.LogError("Ask streaming call threw {ErrorType}", ex.GetType().Name);
         }
         finally
         {
+            // Keep submitted questions even if the stream fails. Never read the next draft.
+            await SaveCurrentSessionAsync(submitted, submittedCount, completed);
             _loading = false;
             _reasoning = false;
             StateHasChanged();
@@ -1183,7 +1189,7 @@
             {
                 _conversation.Add(new ConversationMessage { Role = ConversationRole.Error, Text = errorMsg });
             }
-            Logger.LogError("ErrorContent from agent: {Error}", errorMsg);
+            Logger.LogError("Ask returned an agent error");
             _toolGroupInterrupted = true;
         }
     }
@@ -1241,16 +1247,19 @@
 
     // ── Session management ──
 
-    private async Task SaveCurrentSessionAsync(string userPrompt)
+    private async Task SaveCurrentSessionAsync(ConversationMessage submitted, int submittedCount, bool completed)
     {
         try
         {
-            // Generate an AI-summarized 3-4 word title only for new sessions
-            var title = _currentSessionId is null
-                ? await ChatHistory.SummarizeTitleAsync(userPrompt)
-                : "";
-
-            var messages = BuildSessionMessages();
+            // A session switch during streaming or title generation must not overwrite another chat.
+            bool StillActive() => _conversation.Count >= submittedCount && ReferenceEquals(_conversation[submittedCount - 1], submitted);
+            if (!StillActive()) return;
+            var userPrompt = submitted.Text!;
+            var title = _currentSessionId is not null ? ""
+                : completed ? await ChatHistory.SummarizeTitleAsync(userPrompt)
+                : ChatHistoryService.FallbackTitle(userPrompt);
+            if (!StillActive()) return;
+            var messages = BuildSessionMessages(completed ? _conversation.Count : submittedCount);
 
             if (_isAuthenticated && _userId is not null)
             {
@@ -1291,11 +1300,11 @@
         catch { }
     }
 
-    private List<ChatSessionMessage> BuildSessionMessages()
+    private List<ChatSessionMessage> BuildSessionMessages(int count)
     {
         var messages = new List<ChatSessionMessage>();
 
-        foreach (var msg in _conversation)
+        foreach (var msg in _conversation.Take(count))
         {
             switch (msg.Role)
             {

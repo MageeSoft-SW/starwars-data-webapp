@@ -247,7 +247,7 @@
                 <MudText Typo="Typo.h5" Class="mb-2">Data &amp; Privacy</MudText>
                 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
                     Under UK GDPR, you have the right to access and delete your personal data.
-                    You can export all your data as a JSON file, or permanently delete everything.
+                    Export or delete your data, including your Ask and SP-4 message audit. Manage guest messages separately on the <MudLink Href="/privacy">Privacy page</MudLink> while signed out.
                 </MudText>
 
                 <MudStack Row="true" Spacing="2" Class="mb-4">
@@ -280,7 +280,7 @@
                 else
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
-                        Are you sure? This will permanently delete <strong>all</strong> your data, including chat sessions, API keys, settings,
+                        Are you sure? This will permanently delete <strong>all</strong> your data, including chat sessions, submitted message audits, API keys, settings,
                         and your account on <strong>auth.magaoidh.pro</strong> (including any linked sign-in providers such as Microsoft, Facebook, or Google).
                         You will be signed out and will need to create a new account to use this site again.
                     </MudAlert>
@@ -487,14 +487,13 @@
 
         try
         {
-            var response = await Http.GetAsync("api/user/settings/export");
+            using var response = await Http.GetAsync("api/user/settings/export");
             if (response.IsSuccessStatusCode)
             {
                 var bytes = await response.Content.ReadAsByteArrayAsync();
                 var fileName = $"swdata-export-{DateTime.UtcNow:yyyy-MM-dd}.json";
-                var base64 = Convert.ToBase64String(bytes);
-                await JS.InvokeVoidAsync("eval",
-                    $"(function(){{var a=document.createElement('a');a.href='data:application/json;base64,{base64}';a.download='{fileName}';document.body.appendChild(a);a.click();a.remove();}})()");
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/submissions.js");
+                await module.InvokeVoidAsync("download", bytes, fileName);
             }
             else
             {

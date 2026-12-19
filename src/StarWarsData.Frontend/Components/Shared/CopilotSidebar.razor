@@ -5,7 +5,9 @@
 @using AGUI.Client
 @using Microsoft.Extensions.AI
 @using StarWarsData.Frontend.Services
+@inject SubmissionNoticeSettings Audit
 @inject IHttpClientFactory HttpClientFactory
+@inject GuestChatCookie GuestCookie
 @inject GlobalFilterService GlobalFilterService
 @inject LayoutService Layout
 @inject PageContextService PageContext
@@ -268,7 +270,12 @@
 
     @* ── Input ── *@
     <div class="copilot-input">
-        <EditForm Model="_model" OnValidSubmit="SubmitAsync">
+        <SubmissionNotice />
+        @if (_cookieError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true">@_cookieError</MudAlert>
+        }
+        <EditForm Model="_model" OnValidSubmit="SubmitAsync" class="chat-composer">
             <DataAnnotationsValidator />
             <div class="d-flex gap-1 align-center pa-2">
                 <MudTextField @bind-Value="_model.Prompt"
@@ -398,9 +405,9 @@
 
     private CopilotModel _model = new();
     private bool _loading;
+    private string? _cookieError;
     private ElementReference _messagesContainer;
 
-    private IChatClient? _chatClient;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
@@ -430,25 +437,6 @@
 
     protected override void OnInitialized()
     {
-        // AGUIChatClient is an IChatClient over the AGUI SSE protocol. The named
-        // "StarWarsData" HttpClient already has the auth DelegatingHandler that
-        // forwards X-User-Id (ADR-001) and resilience handlers stripped so SSE
-        // streams aren't killed by the default 30s timeout (see Program.cs).
-        //
-        // .UseFunctionInvocation() is the middleware that handles page-control
-        // (frontend) tools (Design-041): when the agent emits a FunctionCallContent
-        // whose name matches an AIFunction in ChatOptions.Tools, the middleware
-        // executes it locally on the Blazor circuit and posts the result back
-        // through the AGUIChatClient. Server-side tools (whose names don't match
-        // anything in Tools) still surface as breadcrumbs but are not executed
-        // locally — the server already ran them.
-        var http = HttpClientFactory.CreateClient("StarWarsData");
-        var agui = new AGUIChatClient(new AGUIChatClientOptions(http, "copilot/stream"));
-        _chatClient = agui
-            .AsBuilder()
-            .UseFunctionInvocation(LoggerFactory)
-            .Build();
-
         PageContext.OnChange += OnPageContextChanged;
         PageControl.OnChange += OnPageControlChanged;
     }
@@ -457,7 +445,6 @@
     {
         PageContext.OnChange -= OnPageContextChanged;
         PageControl.OnChange -= OnPageControlChanged;
-        (_chatClient as IDisposable)?.Dispose();
     }
 
     private void OnPageControlChanged()
@@ -520,11 +507,18 @@
 
     private async Task SubmitAsync()
     {
-        if (string.IsNullOrWhiteSpace(_model.Prompt) || _loading || _chatClient is null) return;
+        if (string.IsNullOrWhiteSpace(_model.Prompt) || _loading) return;
 
         var userPrompt = _model.Prompt.Trim();
-        _model.Prompt = "";
         _loading = true;
+        using var http = HttpClientFactory.CreateClient("StarWarsData");
+        _cookieError = await GuestCookie.PrepareAsync(JS, http, _isAuthenticated, forSend: true);
+        if (_cookieError is not null || _model.Prompt?.Trim() != userPrompt)
+        {
+            _loading = false;
+            return;
+        }
+        _model.Prompt = "";
 
         _conversation.Add(new Msg { Role = Role.User, Text = userPrompt });
 
@@ -556,7 +550,7 @@
 
         // Per-turn tools: union of GlobalCopilotToolsService (SP-4-wide; Design-043)
         // and PageControlService (per-page; Design-041 § 3). UseFunctionInvocation
-        // (wired in OnInitialized) handles local execution when the agent calls one.
+        // handles local execution when the agent calls one.
         var globalTools = GlobalCopilotTools.Tools;
         var pageTools = PageControl.Tools;
         // PageToolGuard: a call with a missing or mistyped argument comes back to the model as a
@@ -573,7 +567,11 @@
         {
             var updates = new List<ChatResponseUpdate>();
 
-            await foreach (var update in _chatClient.GetStreamingResponseAsync(_chatMessages, options, cts.Token))
+            // Keep this submission's headers across all AG-UI page-tool continuations.
+            ChatSubmission.Mark(http, userPrompt.Length, Audit.Enabled);
+            using var chat = new AGUIChatClient(new AGUIChatClientOptions(http, "copilot/stream"))
+                .AsBuilder().UseFunctionInvocation(LoggerFactory).Build();
+            await foreach (var update in chat.GetStreamingResponseAsync(_chatMessages, options, cts.Token))
             {
                 updates.Add(update);
                 ApplyReasoningState(update);
@@ -608,7 +606,7 @@
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Copilot streaming call failed");
+            Logger.LogError("Copilot streaming call failed ({ErrorType})", ex.GetType().Name);
             _conversation.Add(new Msg { Role = Role.Error, Text = $"Unexpected error: {ex.Message}" });
         }
         finally
@@ -687,7 +685,7 @@
                 {
                     var errText = !string.IsNullOrEmpty(err.Message) ? err.Message : "Unknown error";
                     _conversation.Add(new Msg { Role = Role.Error, Text = errText });
-                    Logger.LogError("ErrorContent from copilot agent: {Error}", errText);
+                    Logger.LogError("Copilot returned an agent error");
                     break;
                 }
             }

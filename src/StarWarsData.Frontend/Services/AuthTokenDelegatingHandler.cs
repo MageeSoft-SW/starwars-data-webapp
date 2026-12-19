@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using StarWarsData.Models;
 
 namespace StarWarsData.Frontend.Services;
 
@@ -24,6 +25,8 @@ public class UserIdDelegatingHandler(IHttpContextAccessor httpContextAccessor, I
             request.Headers.TryAddWithoutValidation(InternalTokenHeader, internalToken);
         }
 
+        request.Headers.Remove("X-User-Id");
+        request.Headers.Remove("X-User-Roles");
         var httpContext = httpContextAccessor.HttpContext;
         if (httpContext?.User.Identity?.IsAuthenticated == true)
         {
@@ -31,18 +34,21 @@ public class UserIdDelegatingHandler(IHttpContextAccessor httpContextAccessor, I
 
             if (!string.IsNullOrEmpty(userId))
             {
-                request.Headers.Remove("X-User-Id");
                 request.Headers.Add("X-User-Id", userId);
 
                 var roles = httpContext.User.FindAll("roles").Select(c => c.Value).Distinct();
                 var rolesHeader = string.Join(",", roles);
                 if (!string.IsNullOrEmpty(rolesHeader))
                 {
-                    request.Headers.Remove("X-User-Roles");
                     request.Headers.Add("X-User-Roles", rolesHeader);
                 }
             }
         }
+
+        // GuestChatCookie sets the proof on a dedicated server-side client after a fresh
+        // browser check. The circuit's original request cookies may be absent or stale.
+        if (httpContext?.User.Identity?.IsAuthenticated == true || request.RequestUri?.AbsolutePath is not ("/kernel/stream" or "/copilot/stream" or "/api/chat/submissions"))
+            request.Headers.Remove(ChatSubmission.GuestHeader);
 
         return base.SendAsync(request, cancellationToken);
     }

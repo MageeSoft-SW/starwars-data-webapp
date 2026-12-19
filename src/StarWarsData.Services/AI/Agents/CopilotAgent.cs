@@ -99,7 +99,7 @@ public sealed class CopilotAgent(
             .Use(inner => new ReasoningEffortChatClient(inner, settings.CopilotReasoningEffort, httpContextAccessor, settings.MaxRequestReasoningEffort))
             // Explicit service tier (ADR-012 amendment): Standard, not the project default (Priority).
             .Use(inner => new ServiceTierChatClient(inner, settings.OpenAiServiceTier))
-            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = true)
+            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = false)
             .Build();
 
         var classifierClient = AgentToolCatalog.CreateClassifier(openAiClient, settings);

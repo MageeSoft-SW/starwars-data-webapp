@@ -138,6 +138,7 @@ public sealed class EvalHost : IAsyncDisposable
             ["ConnectionStrings:mongodb"] = mongo,
             ["Settings:OpenAiKey"] = apiKey,
             ["Settings:DatabaseName"] = database,
+            ["Settings:SubmissionAuditEnabled"] = "false", // Evals must never write prompts, even against a read-only production snapshot.
             ["Settings:RateLimitAnonymous"] = "1000000",
             ["Settings:RateLimitAuthenticated"] = "1000000",
             ["Settings:OpenAiServiceTier"] = EvalMetrics.ServiceTier,

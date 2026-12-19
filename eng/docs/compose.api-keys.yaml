@@ -1,0 +1,11 @@
+# Optional overlay for the existing ApiService Data Protection ring. Keep on rollback.
+services:
+  apiservice:
+    environment:
+      DataProtection__KeyDirectory: /var/lib/swdata/keys
+    volumes:
+      - type: bind
+        source: ${API_KEY_DIRECTORY:?Set API_KEY_DIRECTORY to the private host key directory}
+        target: /var/lib/swdata/keys
+        bind:
+          create_host_path: false

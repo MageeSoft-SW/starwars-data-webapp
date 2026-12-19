@@ -213,6 +213,14 @@
                 _swViewportRef = null;
             }
 
+            // Blazor handles sending, but the browser would insert a newline before the cookie check returns.
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' && !event.shiftKey && !event.isComposing &&
+                    event.target.matches?.('.chat-composer textarea')) {
+                    event.preventDefault();
+                }
+            });
+
             // Aurebesh preview: show selected text in galactic script
             var _aurebeshBar = null;
             function swSetAurebesh(enabled) {

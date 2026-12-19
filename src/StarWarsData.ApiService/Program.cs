@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 using MongoDB.Driver;
 using OpenAI;
+using StarWarsData.ApiService.Features.Chat;
 using StarWarsData.ApiService.Features.InternalAuth;
 using StarWarsData.Models;
 using StarWarsData.ServiceDefaults;
@@ -26,11 +27,21 @@ builder.Services.AddMemoryCache();
 builder.AddMongoDBClient(connectionName: "mongodb");
 builder.AddStarWarsDataCore();
 
+SubmissionKeys.Configure(
+    builder.Services,
+    builder.Environment.IsProduction(),
+    builder.Configuration.GetValue<bool>("Settings:SubmissionAuditEnabled"),
+    builder.Configuration["DataProtection:KeyDirectory"]
+);
+
+builder.Services.AddOptions<SettingsOptions>().Validate(o => o.SubmissionRetentionDays is >= 1 and <= 30, "SubmissionRetentionDays must be between 1 and 30.").ValidateOnStart();
+
 #pragma warning disable CS8634 // McpClient registration is intentionally nullable
 builder
     .Services.AddHttpContextAccessor()
-    .AddDataProtection()
-    .Services.AddSingleton<AskRateLimiter>()
+    .AddScoped<SubmissionAudit>()
+    .AddSingleton<SubmissionRetention>()
+    .AddSingleton<AskRateLimiter>()
     .AddSingleton<SearchRateLimiter>()
     .AddSingleton<UserSettingsService>()
     .AddSingleton<CorpusStatsService>()
@@ -90,7 +101,7 @@ builder
         return new ChatClientBuilder(sp.GetRequiredService<OpenAIClient>().GetResponsesClient().AsIChatClient(settings.OpenAiModel))
             .Use(c => new ReasoningEffortChatClient(c, settings.AskReasoningEffort))
             .Use(c => new ServiceTierChatClient(c, settings.OpenAiServiceTier))
-            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = true)
+            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = false)
             .Build();
     })
     .AddKeyedSingleton<McpClient?>("mongodb-mcp", (sp, _) =>
@@ -205,6 +216,7 @@ app.Use(
             var caller = context.RequestServices.GetRequiredService<IInternalCaller>();
             var userId = caller.UserId;
             var isAuthenticated = caller.IsAuthenticated;
+            context.Items[StarWarsData.Services.Chat.CopilotTraces.CopilotTraceMiddleware.AuthenticatedKey] = isAuthenticated;
             var hasByok = false;
 
             if (isAuthenticated)
@@ -246,7 +258,10 @@ app.Use(
     }
 );
 
-// Metadata-only trace of each Copilot request (tool sequence, counts, page, timings) for
+// After admission, before streaming. Independent of the optional metadata recorder.
+app.UseMiddleware<SubmissionMiddleware>();
+
+// Metadata-only trace of each Ask or Copilot request (tool sequence, counts, page, timings) for
 // answer-quality analysis — no message text, no user id. Observes via the buffered body and the
 // GenAI telemetry spans; it never touches the agent pipeline. Spec 046 FR-7.
 app.Use(StarWarsData.Services.Chat.CopilotTraces.CopilotTraceMiddleware.InvokeAsync);

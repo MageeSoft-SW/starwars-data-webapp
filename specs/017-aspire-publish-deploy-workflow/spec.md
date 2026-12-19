@@ -23,6 +23,8 @@ Three commands operate on the Docker Compose environment resource (`AddDockerCom
 
 `publish` is the "hand the artifact to CI" path — secrets get injected later by the pipeline. `prepare` is the "I want a fully-baked bundle locally" path. `deploy` is `prepare` plus `docker compose up`.
 
+Message auditing defaults off with no new required settings. Preserve any container-local BYOK key ring before replacement. Production opt-in requires the persistent ApiService key overlay and `SUBMISSION_AUDIT_ENABLED=true` for both services. See [message audit operations](../../eng/docs/chat-submissions.md) for permissions, migration and retention settings.
+
 All three respect the `-e | --environment <name>` flag, which sets `DOTNET_ENVIRONMENT` for the AppHost run, drives `appsettings.{Environment}.json` selection, and names the output env file (`.env.Production`, `.env.Staging`, etc.).
 
 ## Parameter resolution order

@@ -118,13 +118,6 @@ public sealed class AskAIAgent(
             {
                 c.MaximumIterationsPerRequest = MaxToolLoopIterations;
                 c.AllowConcurrentInvocation = true;
-                // Inline the inner exception message into the 'Error: Function failed.'
-                // fallback string M.E.AI substitutes for a non-RanToCompletion tool result.
-                // Without this we see only the bare 'Error: ...' on the wire which gives
-                // no hint why a tool actually failed. The string still trips AGUIChatClient's
-                // strict JsonElement parse (Design-041) but our defensive catch surfaces a
-                // friendly message and we get the real exception in our middleware log.
-                c.IncludeDetailedErrors = true;
             })
             // Spec 046 FR-1 / ADR-014: output guardrail directly below the tool loop, so it sees each model
             // iteration — scrubs leaked tool-call syntax (one bounded retry), verifies links
@@ -136,7 +129,7 @@ public sealed class AskAIAgent(
             .Use(inner => new ReasoningEffortChatClient(inner, settings.AskReasoningEffort, httpContextAccessor, settings.MaxRequestReasoningEffort))
             // Explicit service tier (ADR-012 amendment): Standard, not the project default (Priority).
             .Use(inner => new ServiceTierChatClient(inner, settings.OpenAiServiceTier))
-            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = true)
+            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = false)
             .Build();
 
         // Lightweight classifier client for topic guardrail (always uses server key)

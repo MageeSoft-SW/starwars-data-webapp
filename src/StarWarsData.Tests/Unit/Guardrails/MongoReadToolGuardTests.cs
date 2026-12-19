@@ -67,6 +67,7 @@ public class MongoReadToolGuardTests
     }
 
     [TestMethod]
+    [DataRow("chat.submissions", DisplayName = "restricted message audit")]
     [DataRow("chat.sessions", DisplayName = "other users' conversations")]
     [DataRow("chat.user_settings", DisplayName = "user settings (BYOK keys)")]
     [DataRow("admin.job_toggles")]

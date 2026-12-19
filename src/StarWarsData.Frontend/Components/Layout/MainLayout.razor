@@ -113,7 +113,7 @@
         @if (!Layout.HideCopilot)
         {
             <MudTooltip Text="@(Layout.CopilotOpen ? "Hide SP-4" : "Open SP-4")">
-                <MudIconButton Icon="@Icons.Material.Filled.Android"
+                <MudIconButton Icon="@Icons.Material.Filled.Android" aria-label="@(Layout.CopilotOpen ? "Hide SP-4" : "Open SP-4")"
                                Color="@(Layout.CopilotOpen ? Color.Secondary : Color.Inherit)"
                                Edge="Edge.End"
                                OnClick="Layout.ToggleCopilot" />

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -7,6 +8,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
+using StarWarsData.Models.Entities;
 
 namespace StarWarsData.Services.AI.Guardrails;
 
@@ -277,7 +279,7 @@ public sealed partial class AgentGuardrailsMiddleware(AgentGuardrailOptions opti
             }
             if (succeeded)
             {
-                GuardrailTelemetry.Record(logger, GuardrailTelemetry.Names.RepeatCall, "suppressed", $"{name}({Truncate(key[(name.Length + 1)..], 200)})", turn: turn);
+                GuardrailTelemetry.Record(logger, GuardrailTelemetry.Names.RepeatCall, "suppressed", name, turn: turn);
                 return RepeatedResult(cached);
             }
         }
@@ -305,7 +307,16 @@ public sealed partial class AgentGuardrailsMiddleware(AgentGuardrailOptions opti
         turn.Evidence.AddToolResult(result);
         if (options.RawPagesTools.Contains(name) && HasData(result))
             turn.RawPagesContributed = true;
-        if (options.MaxEmptyResultsPerTool > 0 && ToolResultHeuristics.IsEmpty(ResultText(result)))
+        // Classify here so no result text needs to be attached to the GenAI span.
+        var text = ResultText(result);
+        var empty = ToolResultHeuristics.IsEmpty(text);
+        Activity.Current?.SetTag(
+            ToolResultHeuristics.OutcomeTag,
+            ToolResultHeuristics.IsError(text) ? CopilotTraceOutcomes.ToolError
+                : empty ? CopilotTraceOutcomes.ToolEmpty
+                : CopilotTraceOutcomes.ToolOk
+        );
+        if (options.MaxEmptyResultsPerTool > 0 && empty)
             turn.CountEmptyResultOf(name);
         return result;
     }
@@ -335,7 +346,7 @@ public sealed partial class AgentGuardrailsMiddleware(AgentGuardrailOptions opti
         try
         {
             var result = await mine.Value;
-            GuardrailTelemetry.Record(logger, GuardrailTelemetry.Names.Skill, "loaded", $"{name}({Truncate(key[(name.Length + 1)..], 120)})", LogLevel.Information, turn);
+            GuardrailTelemetry.Record(logger, GuardrailTelemetry.Names.Skill, "loaded", name, LogLevel.Information, turn);
             return result;
         }
         catch
@@ -534,7 +545,7 @@ public sealed partial class AgentGuardrailsMiddleware(AgentGuardrailOptions opti
 
     // ── Helpers ─────────────────────────────────────────────────────────
 
-    /// <summary>The result as the JSON text <see cref="ToolResultHeuristics"/> reads (the same text a trace stores).</summary>
+    /// <summary>The result as the JSON text <see cref="ToolResultHeuristics"/> reads.</summary>
     static string? ResultText(object? result)
     {
         switch (result)
@@ -683,8 +694,6 @@ public sealed partial class AgentGuardrailsMiddleware(AgentGuardrailOptions opti
     /// <summary>True for a short-circuit result produced by a hook or by the tool-call budget.</summary>
     internal static bool IsBlocked(JsonElement element) =>
         element.ValueKind == JsonValueKind.Object && element.EnumerateObject().Any(p => p.Name.Equals("blocked", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.True);
-
-    static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 }
 
 /// <summary>Input normalisation shared by the pre-hooks.</summary>

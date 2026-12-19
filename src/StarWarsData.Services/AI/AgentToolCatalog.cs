@@ -133,7 +133,7 @@ public static class AgentToolCatalog
         return new ChatClientBuilder(openAiClient.GetResponsesClient().AsIChatClient(settings.ClassifierModel))
             .Use(inner => new ReasoningEffortChatClient(inner, settings.ClassifierReasoningEffort))
             .Use(inner => new ServiceTierChatClient(inner, settings.OpenAiServiceTier))
-            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = true)
+            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = false)
             .Build();
     }
 }

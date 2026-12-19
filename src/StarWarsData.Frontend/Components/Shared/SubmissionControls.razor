@@ -1,0 +1,83 @@
+@inject IHttpClientFactory Clients
+@inject IJSRuntime JS
+@inject GuestChatCookie GuestCookie
+
+<MudPaper Outlined="true" Class="pa-4">
+    <MudStack Spacing="2">
+        <MudText Typo="Typo.h6">Your submitted messages</MudText>
+        <AuthorizeView>
+            <Authorized>
+                <MudText Typo="Typo.body2">These controls apply to your signed-in account. Sign out to manage guest messages from this browser.</MudText>
+            </Authorized>
+            <NotAuthorized>
+                <MudText Typo="Typo.body2">These controls apply to guest messages from this browser. Anyone using this browser profile can access them. Use them before clearing cookies.</MudText>
+            </NotAuthorized>
+        </AuthorizeView>
+        <MudText Typo="Typo.body2">Export or erase the audit copy of your Ask and SP-4 messages. Your saved conversations are separate.</MudText>
+        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+            <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="() => ManageAsync(false)" StartIcon="@Icons.Material.Filled.Download">Export messages</MudButton>
+            @if (_confirm)
+            {
+                <MudButton Color="Color.Error" Variant="Variant.Filled" Disabled="_busy" OnClick="() => ManageAsync(true)">Permanently delete messages</MudButton>
+                <MudButton Disabled="_busy" OnClick="() => _confirm = false">Cancel</MudButton>
+            }
+            else
+            {
+                <MudButton Color="Color.Error" Variant="Variant.Outlined" Disabled="_busy" OnClick="() => _confirm = true">Delete messages</MudButton>
+            }
+        </MudStack>
+        @if (_status is not null)
+        {
+            <MudAlert Severity="@(_failed ? Severity.Error : Severity.Success)" Dense="true">@_status</MudAlert>
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    private bool _busy, _confirm, _failed;
+    private string? _status;
+
+    private async Task ManageAsync(bool erase)
+    {
+        if (_busy) return;
+        _busy = true;
+        _failed = false;
+        _status = null;
+        try
+        {
+            using var http = Clients.CreateClient("StarWarsData");
+            var authenticated = (await AuthState).User.Identity?.IsAuthenticated == true;
+            if (await GuestCookie.PrepareAsync(JS, http, authenticated, forSend: false) is { } error)
+            {
+                _failed = true;
+                _status = error;
+                return;
+            }
+            const string path = "api/chat/submissions";
+            using var response = erase ? await http.DeleteAsync(path) : await http.GetAsync(path);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                _status = "No ownership proof is available. Use the original browser profile for guest messages or sign in for account messages.";
+                _failed = true;
+                return;
+            }
+            response.EnsureSuccessStatusCode();
+            if (!erase)
+            {
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/submissions.js");
+                await module.InvokeVoidAsync("download", await response.Content.ReadAsByteArrayAsync());
+            }
+            _status = erase ? "Your message audit has been erased." : "Your message export is ready.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JSException or OperationCanceledException)
+        {
+            _failed = true;
+            _status = "Could not complete your request. Check that cookies are enabled and try again.";
+        }
+        finally
+        {
+            _busy = _confirm = false;
+        }
+    }
+}
