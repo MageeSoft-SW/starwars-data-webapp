@@ -35,6 +35,8 @@
     <Compile Include="..\StarWarsData.Frontend\Services\GlobalFilterService.cs" Link="Linked\Frontend\GlobalFilterService.cs" />
     <!-- Per-table hidden-column memory (issue #84). -->
     <Compile Include="..\StarWarsData.Frontend\Services\TableColumnPreferences.cs" Link="Linked\Frontend\TableColumnPreferences.cs" />
+    <!-- Galactic-year parsing/resolution for the SP-4 timeline tool (issue #84). -->
+    <Compile Include="..\StarWarsData.Frontend\Services\GalaxyTimelineNavigation.cs" Link="Linked\Frontend\GalaxyTimelineNavigation.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Golden eval set (spec 046 FR-7): versioned data, loaded from the output directory. -->
