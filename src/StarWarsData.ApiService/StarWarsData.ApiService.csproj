@@ -16,7 +16,7 @@
       See feedback_agui_versions_align_*.
     -->
     <PackageReference Include="Microsoft.Agents.AI.Hosting.AGUI.AspNetCore" Version="1.29.0-preview.261207.1" />
-    <!-- Direct pins: hosting 1.28 only requires AGUI.* >= 1.0.0; match the Frontend's AGUI.Client 1.0.1 exactly. -->
+    <!-- Direct pins: hosting 1.29 only requires AGUI.* >= 1.0.0; match the Frontend's AGUI.Client 1.0.1 exactly. -->
     <PackageReference Include="AGUI.Abstractions" Version="1.0.1" />
     <PackageReference Include="AGUI.Server" Version="1.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />

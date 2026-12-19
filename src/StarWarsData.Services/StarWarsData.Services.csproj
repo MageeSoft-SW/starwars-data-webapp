@@ -14,7 +14,10 @@
     <PackageReference Include="AngleSharp" Version="1.11.2" />
     <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.29.0" />
     <PackageReference Include="Microsoft.Agents.AI" Version="1.29.0" />
-    <!-- Direct pin: Agents.AI* 1.13.0 depends on AI.Abstractions >= 10.8.2; 10.8.2 unpublished — see Models.csproj. -->
+    <!-- Shared M.E.AI pin: Agents.AI 1.29 resolves Microsoft.Extensions.AI 11.0.1 but the Frontend pins 11.1.0.
+         Declared here so 11.1.0 flows to every referencing project (UseFunctionInvocation + content types
+         match on both sides of the AGUI wire). -->
+    <PackageReference Include="Microsoft.Extensions.AI" Version="11.1.0" />
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="11.1.0" />
     <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.29.0" />
     <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
