@@ -202,14 +202,14 @@ public class SubmissionAuditTests
     [TestMethod]
     public async Task UnreadableSubmission_PreservesOtherSubmissionsAndProfileData_AndCanBeErased()
     {
-        var settings = new SettingsOptions { DatabaseName = "test-chat-unreadable" };
+        var settings = new SettingsOptions { SubmissionAuditEnabled = true, DatabaseName = "test-chat-unreadable" };
         await using var host = await StartAsync(settings);
         var rows = MongoContainerFixture.GetDatabase(settings.DatabaseName).GetCollection<BsonDocument>(Collections.ChatSubmissions);
         await host.Services.GetRequiredService<ChatSessionService>().SaveSessionAsync(User, new() { Title = "Saved session" });
         foreach (var (route, text) in new[] { ("kernel", "First"), ("copilot", "Damaged"), ("kernel", "Last") })
         {
             using var client = Client(host, user: User);
-            ChatSubmission.Mark(client, text.Length);
+            ChatSubmission.Mark(client, text.Length, auditEnabled: true);
             (await client.PostAsJsonAsync($"/{route}/stream", Body(text))).EnsureSuccessStatusCode();
         }
 

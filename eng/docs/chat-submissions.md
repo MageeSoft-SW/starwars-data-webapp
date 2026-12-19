@@ -8,6 +8,8 @@ The [internal caller](../adr/017-internal-api-service-token.md) comes from the t
 
 The [Privacy page](/src/StarWarsData.Frontend/Components/Pages/Privacy.razor) exports and erases only the current owner's audit via the internal `GET` and `DELETE /api/chat/submissions` actions. Profile export and account deletion also include account submissions. Guest messages remain separate on sign-in. Losing the cookie prevents recovery, and sharing the browser profile shares access. There is no public lookup, bulk export, agent access or admin viewer. Limit Mongo access to the service and authorised operators, exclude this collection from snapshots for developers and analytics, and keep backups within the disclosed retention window. Use [spec 046 metadata](../../specs/046-agent-answer-quality/evals.md) for answer quality.
 
+If Data Protection cannot decrypt a submission, both the submissions export and the profile export show `[Submission text unreadable]` for that row. Its surface and timestamps remain visible. Other submissions and profile data still export normally. Erasure and expiry do not require the key.
+
 ## Deployment and rollback
 
 The default is **off** for both images and generated Compose. No new variable or mount is required. Existing chat clients continue working. The Frontend issues no new guest proof and still reads existing cookies for access and erasure. Metadata-only quality traces, history, export, erasure and expiry are independent of the switch.
@@ -18,23 +20,35 @@ An image update alone cannot preserve files in a disposable container. Even with
 
 Run the following in the existing Compose project directory with its usual project name and populated environment file. Adapt the host path to private encrypted durable storage. Use a fresh destination for the first copy only. If the ring already persists, reuse its storage and skip the copy. Never print key contents or put them in a deployment artifact.
 
+On Tower the verified ApiService ring was `/home/app/.aspnet/DataProtection-Keys` under UID `1654`. Recheck the running container before stopping it. If the path or UID differs, reconcile the change before proceeding. Run the copy as a privileged operator with shell tracing disabled. The second read from the stopped container verifies the complete directory byte for byte without displaying key contents.
+
 ```sh
 set -eu
+umask 077
 dc() { docker compose --env-file .env.Production -f docker-compose.yaml "$@"; }
 cid=$(dc ps -q apiservice)
 uid=$(docker exec "$cid" id -u)
 gid=$(docker exec "$cid" id -g)
 ring=$(docker exec "$cid" sh -c 'echo "$HOME/.aspnet/DataProtection-Keys"')
-# Confirm $ring matches the active repository before continuing.
+# Tower only. Confirm the active repository in startup logs too.
+test "$ring" = /home/app/.aspnet/DataProtection-Keys
+test "$uid" = 1654
 dest=/srv/swdata/api-keys
 mkdir -m 700 "$dest"
 dc stop apiservice
 docker cp "$cid:$ring/." "$dest/"
+test -n "$(find "$dest" -type f -name 'key-*.xml' -size +0c -print -quit)"
+verify=$(mktemp -d /srv/swdata/api-keys-check.XXXXXXXX)
+trap 'rm -rf -- "$verify"' EXIT
+docker cp "$cid:$ring/." "$verify/"
+diff -qr "$verify" "$dest" >/dev/null
+rm -rf -- "$verify"
+trap - EXIT
 chown -R "$uid:$gid" "$dest"
 chmod -R go-rwx "$dest"
 ```
 
-Verify the copy and keep a protected backup before recreating the service. If there was never a ring or protected data, provision an empty private directory with the same ownership instead. Keep the application's Data Protection discriminator (normally derived from the content root) unchanged.
+If any check fails, retain the stopped container and investigate before recreating it. Keep a protected backup of the verified copy. If there was never a ring or protected data, provision an empty private directory with the same ownership instead. Keep the application's Data Protection discriminator (normally derived from the content root) unchanged.
 
 ### Stage and enable
 
