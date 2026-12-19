@@ -1324,6 +1324,7 @@ public class AgentGuardrailsPipelineTests
             .AsAIAgent(
                 new ChatClientAgentOptions
                 {
+                    Name = "test-agent",
                     ChatOptions = new ChatOptions { Instructions = "test", Tools = tools },
                     UseProvidedChatClientAsIs = true,
                     AIContextProviders = contextProviders,

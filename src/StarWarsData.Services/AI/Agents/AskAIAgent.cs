@@ -147,6 +147,8 @@ public sealed class AskAIAgent(
 
         var agentOptions = new ChatClientAgentOptions
         {
+            // AGUI hosting 1.29 requires a non-empty agent Name (MapAGUIServer throws otherwise).
+            Name = "ask-ai",
             ChatOptions = new ChatOptions { Instructions = instructions, Tools = tools },
             UseProvidedChatClientAsIs = true,
             // Agent Skills: ChatClientAgent merges the provider's instructions and load_skill tool
