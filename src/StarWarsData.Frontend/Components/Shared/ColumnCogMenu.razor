@@ -1,8 +1,11 @@
 @inject TableColumnPreferences Preferences
+@inject IJSRuntime JS
 
 @* Accessible column chooser for a data table. The trigger is a labelled icon button (aria-label +
-   aria-haspopup via MudMenu); every column is a real checkbox so it works from the keyboard and with
-   screen readers; the menu stays open while toggling. Hidden columns are remembered per table in
+   aria-haspopup via MudMenu); every column is a menu item that carries the checked state itself
+   (aria-checked + a check icon). The item's click is the ONLY toggle: a mouse click and Enter/Space on the
+   focused item both raise it, once. (A checkbox nested in the item would toggle on a click but not on
+   Enter/Space, and giving it its own handler as well would toggle twice.) The menu stays open while toggling. Hidden columns are remembered per table in
    sessionStorage (TableColumnPreferences); "Reset to defaults" shows every column again. *@
 <MudMenu Icon="@Icons.Material.Filled.Settings" AriaLabel="@($"Choose visible columns for {Label}")" title="Columns"
          Size="Size.Small" Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" MaxHeight="420">
@@ -10,10 +13,11 @@
     @foreach (var column in Columns)
     {
         var key = column;
-        <MudMenuItem AutoClose="false">
-            <MudCheckBox T="bool" Value="@(!_hidden.Contains(key))" ValueChanged="@(v => ToggleAsync(key, v))"
-                         Label="@key" Size="Size.Small" Dense="true" UncheckedColor="Color.Default" />
-        </MudMenuItem>
+        var visible = !_hidden.Contains(key);
+        <MudMenuItem AutoClose="false" OnClick="@(() => ToggleAsync(key, !visible))" @onkeydown="@(e => OnItemKeyDownAsync(e, key))"
+                     Icon="@(visible ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)"
+                     IconColor="@(visible ? Color.Primary : Color.Default)"
+                     role="menuitemcheckbox" aria-checked="@(visible ? "true" : "false")">@key</MudMenuItem>
     }
     <MudDivider />
     <MudMenuItem OnClick="ResetAsync" Disabled="@(_hidden.Count == 0)">Reset to defaults</MudMenuItem>
@@ -44,6 +48,20 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            // Stops Space (which toggles the focused column) from also scrolling the page.
+            try
+            {
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/column-cog-menu.js");
+                await module.InvokeVoidAsync("install");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+            {
+                // Without the script Space still toggles; the page may scroll as well.
+            }
+        }
+
         // sessionStorage is only reachable once the circuit is interactive; reload when the table changes.
         if (_storedFor == TableId)
             return;
@@ -54,6 +72,15 @@
         _hidden = stored;
         await HiddenChanged.InvokeAsync(_hidden);
         StateHasChanged();
+    }
+
+    // A focused menu item is a div, so Enter/Space raise no click of their own: toggle on the key.
+    // Held-down keys (Repeat) are ignored so one press flips one column once.
+    async Task OnItemKeyDownAsync(KeyboardEventArgs e, string column)
+    {
+        if (!ColumnCogMenuKeys.IsToggle(e.Key, e.Repeat, e.CtrlKey, e.AltKey, e.MetaKey))
+            return;
+        await ToggleAsync(column, visible: _hidden.Contains(column));
     }
 
     async Task ToggleAsync(string column, bool visible)

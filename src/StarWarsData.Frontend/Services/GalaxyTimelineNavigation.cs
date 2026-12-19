@@ -18,6 +18,12 @@ public enum TimelineYearOutcome
     NoData,
 }
 
+/// <summary>A year request in the page URL. <see cref="RequestId"/> distinguishes repeated requests for the same year.</summary>
+public sealed record TimelineLink(int Year, string? RequestId);
+
+/// <summary>Steps the page takes for a resolved year request.</summary>
+public sealed record TimelineApplyPlan(int? Year, bool SwitchToTimeline, bool ReloadYear);
+
 public sealed record TimelineYearResolution(TimelineYearOutcome Outcome, int? Year, string Message)
 {
     public bool Selected => Year is not null;
@@ -96,6 +102,24 @@ public static class GalaxyTimelineNavigation
         return new(TimelineYearOutcome.Nearest, nearest, $"{Format(requested)} has no data on the timeline; selected the closest year with data, {Format(nearest)}.");
     }
 
-    /// <summary>Route the page understands: timeline mode with the year pre-selected.</summary>
-    public static string BuildUrl(int signedYear) => $"{Route}?mode=timeline&year={signedYear.ToString(CultureInfo.InvariantCulture)}";
+    /// <summary>
+    /// Route the page understands: timeline mode with the year pre-selected. <paramref name="requestId"/>
+    /// makes each call a distinct URL, so asking for the same year again (after the user moved the
+    /// timeline by hand) is still seen as a new request.
+    /// </summary>
+    public static string BuildUrl(int signedYear, string? requestId = null) =>
+        $"{Route}?mode=timeline&year={signedYear.ToString(CultureInfo.InvariantCulture)}" + (string.IsNullOrEmpty(requestId) ? "" : $"&req={Uri.EscapeDataString(requestId)}");
+
+    /// <summary>The timeline request carried by the page's query string, or null when it carries none.</summary>
+    public static TimelineLink? TryParseLink(string? mode, int? year, string? requestId) =>
+        string.Equals(mode, "timeline", StringComparison.OrdinalIgnoreCase) && year is int y ? new TimelineLink(y, string.IsNullOrEmpty(requestId) ? null : requestId) : null;
+
+    /// <summary>
+    /// What to do with a resolved year. A year that cannot be selected (outside the range, or no data)
+    /// changes nothing — in particular it never switches to the timeline to show a default year. A
+    /// selected year switches to the timeline, or reloads it when it is already showing (the user may have
+    /// moved to another year, and the same URL must still land on the requested one).
+    /// </summary>
+    public static TimelineApplyPlan PlanApply(TimelineYearResolution resolution, bool alreadyTimeline) =>
+        new(resolution.Year, SwitchToTimeline: resolution.Selected && !alreadyTimeline, ReloadYear: resolution.Selected && alreadyTimeline);
 }

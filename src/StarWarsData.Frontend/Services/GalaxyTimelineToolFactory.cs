@@ -46,7 +46,7 @@ public sealed class GalaxyTimelineToolFactory : IGlobalCopilotToolFactory
         if (!GalaxyTimelineNavigation.TryToSignedYear(year, era, out var signed, out var error))
             return $"Did not open the timeline: {error}";
 
-        _navigation.NavigateTo(GalaxyTimelineNavigation.BuildUrl(signed));
+        _navigation.NavigateTo(GalaxyTimelineNavigation.BuildUrl(signed, Guid.NewGuid().ToString("N")[..8]));
         return $"Opening the galaxy map timeline at {GalaxyTimelineNavigation.Format(signed)}. The map selects that year once it loads (or the closest year with data, and the page says so); the year range is checked there.";
     }
 }

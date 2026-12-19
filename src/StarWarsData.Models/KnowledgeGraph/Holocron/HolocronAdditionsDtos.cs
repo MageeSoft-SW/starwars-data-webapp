@@ -14,6 +14,7 @@ public sealed record HolocronRefinementCounts(int ExtraValuesOnExistingAttribute
 
 public sealed record HolocronAdditionsSummary(
     string? Continuity,
+    string? Realm,
     DateTime GeneratedAt,
     DateTime? LatestEnrichmentAt,
     HolocronAdditionMetric Edges,

@@ -37,6 +37,10 @@
     <Compile Include="..\StarWarsData.Frontend\Services\TableColumnPreferences.cs" Link="Linked\Frontend\TableColumnPreferences.cs" />
     <!-- Galactic-year parsing/resolution for the SP-4 timeline tool (issue #84). -->
     <Compile Include="..\StarWarsData.Frontend\Services\GalaxyTimelineNavigation.cs" Link="Linked\Frontend\GalaxyTimelineNavigation.cs" />
+    <!-- Which keys toggle a column in the column chooser. -->
+    <Compile Include="..\StarWarsData.Frontend\Services\ColumnCogMenuKeys.cs" Link="Linked\Frontend\ColumnCogMenuKeys.cs" />
+    <!-- Holocron additions page request (filters sent to the API). -->
+    <Compile Include="..\StarWarsData.Frontend\Services\HolocronAdditionsQuery.cs" Link="Linked\Frontend\HolocronAdditionsQuery.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Golden eval set (spec 046 FR-7): versioned data, loaded from the output directory. -->

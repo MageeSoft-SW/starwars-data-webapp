@@ -115,7 +115,7 @@ public static class RelationshipDedup
         /// (<c>toId -[reverse]-&gt; fromId</c>) of one that was. Callers that feed stored-orientation
         /// edges first get the stored spelling.
         /// </summary>
-        public bool TryAdd(int fromId, int toId, string label)
+        public bool TryAdd(int fromId, int toId, string label, string? storedReverse = null)
         {
             var key = (fromId, toId, label.ToLowerInvariant());
             if (_seen.Contains(key) || _mirrors.Contains(key))
@@ -124,9 +124,11 @@ public static class RelationshipDedup
             // Symmetric labels (sibling_of) are their own reverse, so A→B also matches B→A.
             // Mirrors live in their own set: several forward labels share one reverse
             // (has_event, has_important_event → happened_in), and those stay distinct.
-            if (KnowledgeGraphQueryService.TryGetReverse(label, out var reverse))
+            // A stored reverse (kg.edges.reverseLabel) wins over the registry, so edges the registry does not know still match their mirror.
+            var reverse = storedReverse;
+            if (!string.IsNullOrEmpty(reverse) || KnowledgeGraphQueryService.TryGetReverse(label, out reverse))
             {
-                var mirror = (toId, fromId, reverse.ToLowerInvariant());
+                var mirror = (toId, fromId, reverse!.ToLowerInvariant());
                 if (_seen.Contains(mirror))
                     return false;
                 _mirrors.Add(mirror);

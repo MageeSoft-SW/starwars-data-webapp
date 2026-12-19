@@ -1283,10 +1283,13 @@
 
     [Parameter] public int? PageId { get; set; }
 
-    // /galaxy-map?mode=timeline&year=-382 — opened by the SP-4 sp4_open_galaxy_timeline tool.
+    // /galaxy-map?mode=timeline&year=-382&req=ab12 — opened by the SP-4 sp4_open_galaxy_timeline tool.
+    // `req` is a per-call id: asking for the same year again after moving the timeline by hand is the
+    // same path and year, so without it the page could not tell a fresh request from a re-render.
     [Parameter, SupplyParameterFromQuery(Name = "mode")] public string? ModeQuery { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "year")] public int? YearQuery { get; set; }
-    (string Mode, int Year)? _appliedTimelineLink;
+    [Parameter, SupplyParameterFromQuery(Name = "req")] public string? RequestQuery { get; set; }
+    TimelineLink? _appliedTimelineLink;
     int? _pendingTimelineYear;
 
     // Tracks the last deep-link we successfully applied so OnParametersSetAsync
@@ -1551,10 +1554,10 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (string.Equals(ModeQuery, "timeline", StringComparison.OrdinalIgnoreCase) && YearQuery is int linkYear && _appliedTimelineLink != ("timeline", linkYear))
+        if (GalaxyTimelineNavigation.TryParseLink(ModeQuery, YearQuery, RequestQuery) is { } link && link != _appliedTimelineLink)
         {
-            _appliedTimelineLink = ("timeline", linkYear);
-            _pendingTimelineYear = linkYear;
+            _appliedTimelineLink = link;
+            _pendingTimelineYear = link.Year;
             await TryApplyPendingTimelineAsync();
         }
 
@@ -1582,15 +1585,17 @@
 
         _pendingTimelineYear = null;
         var result = GalaxyTimelineNavigation.Resolve(requested, FilteredYears, _overview.MinYear, _overview.MaxYear);
-        if (result.Year is int year)
+        var plan = GalaxyTimelineNavigation.PlanApply(result, alreadyTimeline: _mode == "timeline");
+        if (plan.Year is int year)
         {
             _year = year;
             _yearIndex = FilteredYears.IndexOf(year);
         }
 
-        if (_mode != "timeline")
+        // An out-of-range year selects nothing: no mode switch, no default year loaded in its place.
+        if (plan.SwitchToTimeline)
             await OnModeChanged("timeline");
-        else if (result.Selected)
+        else if (plan.ReloadYear)
             await LoadYear();
 
         Snackbar.Add(result.Message, result.Outcome == TimelineYearOutcome.Exact ? Severity.Success : Severity.Warning);

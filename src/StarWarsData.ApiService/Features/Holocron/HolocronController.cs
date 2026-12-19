@@ -314,10 +314,16 @@ public class HolocronController : ControllerBase
     /// <summary>
     /// What the Holocron's article-derived enrichments add on top of the infobox-derived graph: distinct
     /// new edges and attributes, each with an explicit baseline and percentage. Read-only, cached for minutes.
-    /// <paramref name="continuity"/> narrows to Canon or Legends; anything else means both.
+    /// <paramref name="continuity"/> narrows to Canon or Legends and <paramref name="realm"/> (alias <c>universe</c>) to Star Wars or Real;
+    /// anything else means both. Every figure in the response uses the same scope.
     /// </summary>
     [HttpGet("additions")]
-    public async Task<ActionResult<HolocronAdditionsSummary>> GetAdditions([FromQuery] string? continuity = null, CancellationToken ct = default) => Ok(await _additions.GetAsync(continuity, ct));
+    public async Task<ActionResult<HolocronAdditionsSummary>> GetAdditions(
+        [FromQuery] string? continuity = null,
+        [FromQuery] string? realm = null,
+        [FromQuery] string? universe = null,
+        CancellationToken ct = default
+    ) => Ok(await _additions.GetAsync(continuity, realm ?? universe, ct));
 
     // ── Public: paginated audit log ───────────────────────────────────────
 

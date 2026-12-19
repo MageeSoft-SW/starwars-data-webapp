@@ -37,7 +37,7 @@
             <MudIcon Icon="@Icons.Material.Filled.Inbox" Size="Size.Large" Color="Color.Secondary" />
             <MudText Typo="Typo.h6" Class="mt-2">No article-derived additions yet</MudText>
             <MudText Typo="Typo.body2" Color="Color.Secondary">
-                There are no Active Holocron enrichments that add an edge or an attribute@(_summary.Continuity is null ? "" : $" for {_summary.Continuity}").
+                There are no Active Holocron enrichments that add an edge or an attribute@(HolocronAdditionsQuery.ScopeText(_summary.Continuity, _summary.Realm) is { } scope ? $" for {scope}" : "").
                 Runs and their results are listed on the <MudLink Href="/holocron/jobs">Holocron Jobs</MudLink> page.
             </MudText>
         </MudPaper>
@@ -83,41 +83,49 @@
 
     HttpClient Api => HttpClientFactory.CreateClient("StarWarsData");
 
-    protected override async Task OnInitializedAsync()
-    {
-        base.OnInitialized();
-        await LoadAsync();
-    }
+    // The global-filter subscription is FilterAwarePage's (its OnInitialized): subscribing again here
+    // would run every reload twice. Only the first load is ours.
+    protected override async Task OnInitializedAsync() => await LoadAsync();
 
     protected override async Task OnGlobalFilterChangedAsync() => await LoadAsync();
 
     async Task LoadAsync()
     {
+        // Latest request wins: a response that arrives after a newer load started (or after disposal)
+        // is dropped, so a slow Canon answer can never overwrite the Legends one.
         _cts?.Cancel();
-        _cts?.Dispose();
         var cts = _cts = new CancellationTokenSource();
         _summary = null;
         _error = null;
+        // Runs from the filter event as well as from lifecycle, so re-render explicitly.
+#pragma warning disable BL0012
+        StateHasChanged();
+#pragma warning restore BL0012
         try
         {
-            var continuity = GlobalFilterService.GetContinuityQueryParam();
-            var url = string.IsNullOrEmpty(continuity) ? "api/holocron/additions" : $"api/holocron/additions?continuity={Uri.EscapeDataString(continuity)}";
-            var result = await Api.GetFromJsonAsync<HolocronAdditionsSummary>(url, cts.Token);
-            if (!cts.IsCancellationRequested)
+            var result = await Api.GetFromJsonAsync<HolocronAdditionsSummary>(HolocronAdditionsQuery.Build(GlobalFilterService.GetContinuityQueryParam(), GlobalFilterService.GetRealmQueryParam()), cts.Token);
+            if (ReferenceEquals(_cts, cts))
                 _summary = result;
         }
         catch (OperationCanceledException) { }
         catch (Exception)
         {
-            if (!cts.IsCancellationRequested)
+            if (ReferenceEquals(_cts, cts))
                 _error = "Couldn't load the Holocron additions. The data service may be unavailable.";
+        }
+        if (ReferenceEquals(_cts, cts))
+        {
+#pragma warning disable BL0012
+            StateHasChanged();
+#pragma warning restore BL0012
         }
     }
 
     protected override ValueTask OnDisposeAsync()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
+        var cts = _cts;
+        _cts = null;
+        cts?.Cancel();
         return ValueTask.CompletedTask;
     }
 }

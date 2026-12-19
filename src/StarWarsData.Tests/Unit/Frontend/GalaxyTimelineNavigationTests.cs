@@ -90,4 +90,67 @@ public class GalaxyTimelineNavigationTests
         Assert.AreEqual("19 BBY", GalaxyTimelineNavigation.Format(-19));
         Assert.AreEqual("35 ABY", GalaxyTimelineNavigation.Format(35));
     }
+
+    [TestMethod]
+    public void BuildUrl_WithRequestId_IsADistinctUrlPerCall()
+    {
+        Assert.AreEqual("/galaxy-map?mode=timeline&year=-382&req=ab12", GalaxyTimelineNavigation.BuildUrl(-382, "ab12"));
+        Assert.AreNotEqual(GalaxyTimelineNavigation.BuildUrl(-382, "a"), GalaxyTimelineNavigation.BuildUrl(-382, "b"), "the same year asked twice must not be the same URL");
+    }
+
+    [TestMethod]
+    public void TryParseLink_SameYearAgainWithNewRequestId_IsANewLink()
+    {
+        var first = GalaxyTimelineNavigation.TryParseLink("timeline", -382, "a");
+        var repeat = GalaxyTimelineNavigation.TryParseLink("TIMELINE", -382, "a");
+        var again = GalaxyTimelineNavigation.TryParseLink("timeline", -382, "b");
+
+        Assert.AreEqual(first, repeat, "a re-render with the same query is not a new request");
+        Assert.AreNotEqual(first, again, "asking again for the same year after moving by hand is");
+        Assert.IsNull(GalaxyTimelineNavigation.TryParseLink("overview", -382, "a"));
+        Assert.IsNull(GalaxyTimelineNavigation.TryParseLink("timeline", null, "a"));
+    }
+
+    [TestMethod]
+    public void PlanApply_RepeatedExplicitRequestWhileAlreadyOnTheTimeline_ReloadsTheRequestedYear()
+    {
+        var years = new[] { -400, -382, 0, 4 };
+        var resolution = GalaxyTimelineNavigation.Resolve(-382, years, -400, 4);
+
+        var plan = GalaxyTimelineNavigation.PlanApply(resolution, alreadyTimeline: true);
+
+        Assert.AreEqual(-382, plan.Year);
+        Assert.IsTrue(plan.ReloadYear, "the user moved to 400 BBY by hand; the same request must still reload 382 BBY");
+        Assert.IsFalse(plan.SwitchToTimeline);
+    }
+
+    [TestMethod]
+    public void PlanApply_FromAnotherMode_SwitchesToTheTimelineAtTheYear()
+    {
+        var plan = GalaxyTimelineNavigation.PlanApply(GalaxyTimelineNavigation.Resolve(-382, new[] { -382 }, -400, 4), alreadyTimeline: false);
+
+        Assert.AreEqual(-382, plan.Year);
+        Assert.IsTrue(plan.SwitchToTimeline);
+        Assert.IsFalse(plan.ReloadYear);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PlanApply_OutOfRange_ChangesNothing_SoNoDefaultYearIsLoaded(bool alreadyTimeline)
+    {
+        var plan = GalaxyTimelineNavigation.PlanApply(GalaxyTimelineNavigation.Resolve(-9999, new[] { -400, 4 }, -400, 4), alreadyTimeline);
+
+        Assert.IsNull(plan.Year);
+        Assert.IsFalse(plan.SwitchToTimeline);
+        Assert.IsFalse(plan.ReloadYear);
+    }
+
+    [TestMethod]
+    public void PlanApply_NoDataYet_ChangesNothing()
+    {
+        var plan = GalaxyTimelineNavigation.PlanApply(GalaxyTimelineNavigation.Resolve(-382, Array.Empty<int>(), -400, 4), alreadyTimeline: false);
+
+        Assert.IsFalse(plan.SwitchToTimeline || plan.ReloadYear);
+    }
 }
