@@ -712,7 +712,7 @@ public class CharacterTimelineService
         }
     }
 
-    private static CharacterEvent MapToCharacterEvent(TimelineEventSchema e) =>
+    private static CharacterEvent MapToCharacterEvent(ExtractedEvent e) =>
         new()
         {
             EventType = e.EventType ?? "Other",
@@ -733,5 +733,6 @@ public class CharacterTimelineService
             RelatedCharacters = e.RelatedCharacters ?? [],
             SourcePageTitle = e.SourcePageTitle,
             SourceWikiUrl = e.SourceWikiUrl,
+            Evidence = e.Evidence,
         };
 }

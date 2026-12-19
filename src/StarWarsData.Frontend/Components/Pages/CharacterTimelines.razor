@@ -416,6 +416,8 @@ else
                            OnClick="StartGeneration">
                     Regenerate
                 </MudButton>
+                <MudSwitch T="bool" @bind-Value="_showDetails" Color="Color.Primary" Size="Size.Small"
+                           Label="Show context and evidence" />
             </MudStack>
 
             @* ── Event type filter chips ── *@
@@ -451,6 +453,7 @@ else
 
                 @foreach (var evt in filteredEvents)
                 {
+                    var citation = _timeline.CitationNumber(evt);
                     var contentAlign = isStart ? Align.Left : Align.Right;
                     var yearAlign = isStart ? Align.Right : Align.Left;
                     var showYearSeparator = previousEvent is null
@@ -494,7 +497,19 @@ else
                                 <MudCardContent>
                                     <MudText Typo="Typo.body2" Style="@($"text-align:{contentAlign}; font-weight:500")">
                                         @evt.Description
+                                        @if (citation > 0)
+                                        {
+                                            var citedPage = _timeline.Sources[citation - 1];
+                                            <MudLink Href="@citedPage.WikiUrl" Target="_blank" Underline="Underline.Always"
+                                                     title="@citedPage.Title" aria-label="@($"Source {citation}, {citedPage.Title}")">[@citation]</MudLink>
+                                        }
                                     </MudText>
+
+                                    @if (_showDetails && !string.IsNullOrWhiteSpace(evt.PrecedingContext))
+                                    {
+                                        <MudText Typo="Typo.subtitle2" Align="@contentAlign" Class="mt-2">What led up to it</MudText>
+                                        <MudText Typo="Typo.body2" Align="@contentAlign">@evt.PrecedingContext</MudText>
+                                    }
 
                                     @if (!string.IsNullOrWhiteSpace(evt.Narrative))
                                     {
@@ -505,13 +520,15 @@ else
 
                                     @if (!string.IsNullOrWhiteSpace(evt.Significance))
                                     {
-                                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2" Style="@($"text-align:{contentAlign}; font-style:italic")">
+                                        <MudText Typo="Typo.subtitle2" Align="@contentAlign" Class="mt-2">Why it mattered</MudText>
+                                        <MudText Typo="Typo.body2" Align="@contentAlign">
                                             @evt.Significance
                                         </MudText>
                                     }
 
                                     @if (evt.Consequences.Count > 0)
                                     {
+                                        <MudText Typo="Typo.subtitle2" Align="@contentAlign" Class="mt-2">What followed</MudText>
                                         <MudList T="string" Dense="true" Class="mt-1" ReadOnly="true">
                                             @foreach (var c in evt.Consequences)
                                             {
@@ -534,21 +551,14 @@ else
                                         </MudStack>
                                     }
 
-                                    @if (evt.SourcePageTitle is not null)
+                                    @if (_showDetails && citation > 0)
                                     {
-                                        <MudText Typo="Typo.caption" Color="Color.Tertiary" Class="mt-2">
-                                            Source:
-                                            @if (evt.SourceWikiUrl is not null)
-                                            {
-                                                <MudLink Href="@evt.SourceWikiUrl" Target="_blank" Underline="Underline.Always">
-                                                    @evt.SourcePageTitle
-                                                </MudLink>
-                                            }
-                                            else
-                                            {
-                                                @evt.SourcePageTitle
-                                            }
-                                        </MudText>
+                                        <MudText Typo="Typo.subtitle2" Align="@contentAlign" Class="mt-2">Evidence [@citation] · @evt.SourcePageTitle</MudText>
+                                        <MudText Typo="Typo.body2" Align="@contentAlign">“@evt.Evidence”</MudText>
+                                    }
+                                    else if (citation == 0 && !string.IsNullOrWhiteSpace(evt.SourcePageTitle))
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mt-2">Reported source · @evt.SourcePageTitle</MudText>
                                     }
                                 </MudCardContent>
                             </MudCard>
@@ -581,11 +591,16 @@ else
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (var source in _timeline.Sources)
+                                    @foreach (var (number, source) in _timeline.Sources.Index())
                                     {
                                         <tr>
-                                            <td>@source.Title</td>
-                                            <td><MudLink Href="@source.WikiUrl" Target="_blank" Underline="Underline.Always">Wookieepedia</MudLink></td>
+                                            <td>[@(number + 1)] @source.Title</td>
+                                            <td>
+                                                @if (source.IsArticle())
+                                                {
+                                                    <MudLink Href="@source.WikiUrl" Target="_blank" Underline="Underline.Always">Wookieepedia</MudLink>
+                                                }
+                                            </td>
                                         </tr>
                                     }
                                 </tbody>
@@ -613,6 +628,7 @@ else
 </MudScrollToTop>
 
 @code {
+    private bool _showDetails;
     [Parameter] public int? PageId { get; set; }
 
     private HttpClient Http => HttpClientFactory.CreateClient("StarWarsData");

@@ -37,6 +37,10 @@ public class CharacterTimeline
     [BsonElement("sources")]
     public List<SourcePage> Sources { get; set; } = [];
 
+    // Number against the complete source list so event filters never change a reference.
+    public int CitationNumber(CharacterEvent evt) =>
+        string.IsNullOrWhiteSpace(evt.Evidence) ? 0 : Sources.FindIndex(s => s.Title == evt.SourcePageTitle && s.WikiUrl == evt.SourceWikiUrl && s.IsArticle()) + 1;
+
     [BsonElement("generatedAt")]
     public DateTime GeneratedAt { get; set; }
 
@@ -112,6 +116,11 @@ public class CharacterEvent : IComparable<CharacterEvent>
 
     [BsonElement("relatedCharacters")]
     public List<string> RelatedCharacters { get; set; } = [];
+
+    /// <summary>Verbatim excerpt matched in the extraction batch. Absent on legacy and graph-only events.</summary>
+    [BsonElement("evidence")]
+    [BsonIgnoreIfNull]
+    public string? Evidence { get; set; }
 
     [BsonElement("sourcePageTitle")]
     public string? SourcePageTitle { get; set; }
@@ -200,6 +209,15 @@ public class CharacterTimelineSummary
 /// </summary>
 public class SourcePage
 {
+    public bool IsArticle() =>
+        Uri.TryCreate(WikiUrl, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.Host == "starwars.fandom.com"
+        && uri.IsDefaultPort
+        && uri.UserInfo.Length == 0
+        && uri.AbsolutePath.StartsWith("/wiki/", StringComparison.Ordinal)
+        && uri.AbsolutePath.Length > "/wiki/".Length;
+
     [BsonElement("pageId")]
     public int PageId { get; set; }
 
