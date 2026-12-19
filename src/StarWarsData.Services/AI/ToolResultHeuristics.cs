@@ -11,6 +11,8 @@ namespace StarWarsData.Services.AI;
 /// </summary>
 public static partial class ToolResultHeuristics
 {
+    public const string OutcomeTag = "starwars.tool.outcome";
+
     /// <summary>Marker text of <c>ToolCallBudgetMiddleware</c>'s blocked result.</summary>
     public const string BudgetExceededMarker = "Tool call budget exceeded";
 

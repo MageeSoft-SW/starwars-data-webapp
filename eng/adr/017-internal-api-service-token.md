@@ -55,6 +55,7 @@ ADR-001's reasons for rejecting JWT forwarding still hold: `GetTokenAsync` is un
 5. **One accessor for identity.** `IInternalCaller` exposes `UserId`, `Roles`, `IsAdmin` and `IsAuthenticated`, read from the headers only after the middleware has accepted the token.
    - It replaces the inline parsing in `Program.cs` and `SearchController.cs`.
    - The `[FromHeader(Name = "X-User-Id")]` controller parameters, `ByokChatClient` and `ReasoningEffortChatClient` keep reading the trusted header. The Ask and Copilot trace recorder receives only the `IsAuthenticated` flag from the rate limiter.
+   - For the [separate message audit](../docs/chat-submissions.md), the Frontend sends an anonymous browser proof (`X-Chat-Guest`) only on chat submissions and owner controls. `IInternalCaller` ignores this header for authenticated callers. The Blazor composer supplies `X-Chat-Submission` and `X-Chat-Prompt-Length` on each turn so the API can recognise retries and isolate user text from the AG-UI envelope. These headers are trusted only behind the same service token.
 6. **The Admin app is not a client.** It references ApiService only for service discovery and makes no HTTP calls to it. If it ever does, it uses the same token.
 
 ## Alternatives considered

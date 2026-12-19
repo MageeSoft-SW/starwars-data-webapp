@@ -35,7 +35,8 @@ public class OpenAiStatusService
     public void RecordError(string caller, Exception ex)
     {
         var status = _callers.GetOrAdd(caller, _ => new CallerStatus { Caller = caller });
-        status.LastError = ex.Message;
+        // Provider errors can echo submitted content. Keep only their type for diagnostics.
+        status.LastError = ex.GetType().Name;
         status.LastErrorTime = DateTime.UtcNow;
         status.TotalErrors++;
         status.ConsecutiveErrors++;
@@ -53,7 +54,7 @@ public class OpenAiStatusService
 
         lock (_lock)
         {
-            _recentErrors.Add((DateTime.UtcNow, caller, ex.Message));
+            _recentErrors.Add((DateTime.UtcNow, caller, ex.GetType().Name));
             // Keep last hour only
             _recentErrors.RemoveAll(e => e.time < DateTime.UtcNow.AddHours(-1));
         }

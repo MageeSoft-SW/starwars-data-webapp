@@ -47,7 +47,7 @@ public static class CopilotTraceMiddleware
             context.Request.EnableBuffering();
             context.Request.Body.Position = 0;
             using var doc = await JsonDocument.ParseAsync(context.Request.Body, default, context.RequestAborted);
-            facts = CopilotTraceRequestFacts.Parse(doc.RootElement);
+            facts = CopilotTraceRequestFacts.Parse(doc.RootElement, ChatSubmission.Length(context.Request.Headers[ChatSubmission.LengthHeader]));
         }
         catch (Exception ex) when (ex is JsonException or IOException or OperationCanceledException)
         {
@@ -153,7 +153,7 @@ public sealed partial record CopilotTraceRequestFacts(
 {
     public static readonly CopilotTraceRequestFacts Empty = new(null, 0, false, 0, 0, 0, [], null, false);
 
-    public static CopilotTraceRequestFacts Parse(JsonElement root)
+    public static CopilotTraceRequestFacts Parse(JsonElement root, int? promptLength = null)
     {
         if (root.ValueKind != JsonValueKind.Object)
             return Empty;
@@ -176,7 +176,7 @@ public sealed partial record CopilotTraceRequestFacts(
         }
 
         var prompt = lastUser >= 0 && messages[lastUser].TryGetProperty("content", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() ?? "" : "";
-        var envelope = LeadingEnvelopeRegex().Match(prompt);
+        var envelope = promptLength is > 0 && promptLength <= prompt.Length ? prompt[..^promptLength.Value] : LeadingEnvelopeRegex().Match(prompt).Value;
 
         // Everything after the last user message was produced during this turn: the browser sends
         // it back when it returns page-control tool results. Completed client calls = calls to a
@@ -210,8 +210,8 @@ public sealed partial record CopilotTraceRequestFacts(
             PromptChars: Math.Max(0, prompt.Length - envelope.Length),
             ClientToolsDeclared: declared.Count,
             ClientToolCalls: clientCalls,
-            SubjectKind: SubjectKindRegex().Match(envelope.Value) is { Success: true } sk ? sk.Groups[1].Value.Trim() : null,
-            HasSelection: envelope.Value.Contains("[SELECTION:", StringComparison.OrdinalIgnoreCase)
+            SubjectKind: SubjectKindRegex().Match(AguiEnvelopeParserMiddleware.PageMetadataPrefix(envelope)) is { Success: true } sk ? sk.Groups[1].Value.Trim() : null,
+            HasSelection: envelope.Contains("[SELECTION:", StringComparison.OrdinalIgnoreCase)
         );
     }
 
@@ -290,8 +290,7 @@ public static class CopilotTraceBuilder
 /// pipeline emits (<c>.UseOpenTelemetry()</c> on the agent and classifier clients, plus
 /// <c>FunctionInvokingChatClient</c>'s <c>execute_tool</c> spans). The middleware opens a
 /// <c>copilot.turn</c> activity carrying the collector; every span stopped beneath it is reduced
-/// to a name, a duration, an outcome and token counts. Span content (prompts, arguments, results)
-/// is read only to classify a result as empty/error and is never retained.
+/// to a name, a duration, an outcome and token counts. No prompt, tool argument or result text is required.
 /// </summary>
 public sealed class CopilotTraceCollector
 {
@@ -382,11 +381,14 @@ public sealed class CopilotTraceCollector
         {
             case "execute_tool":
                 var failed = activity.Status == ActivityStatusCode.Error || activity.GetTagItem("error.type") is not null;
-                var result = activity.GetTagItem("gen_ai.tool.call.result") as string;
-                var outcome =
-                    failed || ToolResultHeuristics.IsError(result) ? CopilotTraceOutcomes.ToolError
-                    : result is not null && ToolResultHeuristics.IsEmpty(result) ? CopilotTraceOutcomes.ToolEmpty
-                    : CopilotTraceOutcomes.ToolOk;
+                var outcome = failed
+                    ? CopilotTraceOutcomes.ToolError
+                    : activity.GetTagItem(ToolResultHeuristics.OutcomeTag) switch
+                    {
+                        CopilotTraceOutcomes.ToolEmpty => CopilotTraceOutcomes.ToolEmpty,
+                        CopilotTraceOutcomes.ToolError => CopilotTraceOutcomes.ToolError,
+                        _ => CopilotTraceOutcomes.ToolOk,
+                    };
                 collector.AddTool(new ToolSpan(activity.StartTimeUtc, activity.GetTagItem("gen_ai.tool.name") as string ?? activity.DisplayName, (long)activity.Duration.TotalMilliseconds, outcome));
                 break;
 

@@ -160,6 +160,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthorization();
+app.Use(GuestChatCookie.IssueAsync);
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();

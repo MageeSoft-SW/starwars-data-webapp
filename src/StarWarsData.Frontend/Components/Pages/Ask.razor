@@ -280,6 +280,7 @@
                 }
             </div>
 
+            <SubmissionNotice />
             @* Input row — single responsive layout: auto-growing text field + icon-only send button. *@
             <EditForm Model="_model" OnValidSubmit="SubmitAsync">
                 <DataAnnotationsValidator />
@@ -325,11 +326,11 @@
             {
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Align="Align.Center" Class="mt-2 d-none d-lg-block">
                     <MudLink Href="/authentication/login" Underline="Underline.Always" Color="Color.Secondary">Sign in</MudLink>
-                    to save chat history, get more requests, and bring your own OpenAI key.
+                    to sync chat history, get more requests, and bring your own OpenAI key.
                 </MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Align="Align.Center" Class="mt-2 d-block d-lg-none">
                     <MudLink Href="/authentication/login" Underline="Underline.Always" Color="Color.Secondary">Sign in</MudLink>
-                    for history &amp; more requests
+                    to sync history &amp; get more requests
                 </MudText>
             }
 
@@ -438,7 +439,6 @@
     private bool _loading;
     private ElementReference _messagesContainer;
 
-    private IChatClient? _chatClient;
 
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
@@ -662,19 +662,6 @@
         // copilot drawer while /ask is active. Cleared in OnDisposeAsync.
         Layout.SetHideCopilot(true);
 
-        // AGUIChatClient is an IChatClient over the AGUI SSE protocol. The named
-        // "StarWarsData" HttpClient has the X-User-Id and rate-limit-body-capture
-        // handlers, plus resilience disabled so long SSE streams aren't cut by
-        // the default 30s timeout (Program.cs).
-        //
-        // No .UseFunctionInvocation() here — /ask has no client-side (frontend)
-        // tools; render_* and every other tool runs server-side in AskAIAgent.
-        // Server-executed tools still surface as FunctionCallContent /
-        // FunctionResultContent on the streaming response and drive the tool
-        // group + inline visualization.
-        var http = HttpClientFactory.CreateClient("StarWarsData");
-        _chatClient = new AGUIChatClient(new AGUIChatClientOptions(http, "kernel/stream"));
-
         ChatHistory.OnChange += OnChatHistoryChanged;
 
         if (AuthState is not null)
@@ -769,7 +756,6 @@
     {
         Layout.SetHideCopilot(false);
         ChatHistory.OnChange -= OnChatHistoryChanged;
-        (_chatClient as IDisposable)?.Dispose();
         return ValueTask.CompletedTask;
     }
 
@@ -841,7 +827,7 @@
 
     private async Task SubmitAsync()
     {
-        if (string.IsNullOrWhiteSpace(_model.Prompt) || _loading || _chatClient is null) return;
+        if (string.IsNullOrWhiteSpace(_model.Prompt) || _loading) return;
 
         var userPrompt = _model.Prompt.Trim();
         _model.Prompt = "";
@@ -876,7 +862,10 @@
         {
             var updates = new List<ChatResponseUpdate>();
 
-            await foreach (var update in _chatClient.GetStreamingResponseAsync(_chatMessages, options: null, cts.Token))
+            using var http = Http;
+            ChatSubmission.Mark(http, userPrompt.Length);
+            using var chat = new AGUIChatClient(new AGUIChatClientOptions(http, "kernel/stream"));
+            await foreach (var update in chat.GetStreamingResponseAsync(_chatMessages, options: null, cts.Token))
             {
                 updates.Add(update);
                 ApplyReasoningState(update);
@@ -936,7 +925,7 @@
             // results through as strings (AguiWireContractTests scenario 2), so this
             // should no longer fire for that cause — kept so any future malformed
             // payload renders a friendly message instead of killing the turn.
-            Logger.LogError(jsonEx, "Ask streaming hit malformed JSON in a tool result");
+            Logger.LogError("Ask streaming hit malformed JSON in a tool result at byte {Position}", jsonEx.BytePositionInLine);
             _conversation.Add(new ConversationMessage
             {
                 Role = ConversationRole.Error,
@@ -959,12 +948,12 @@
         {
             var code = httpEx.StatusCode is { } sc ? $"({(int)sc})" : "";
             _conversation.Add(new ConversationMessage { Role = ConversationRole.Error, Text = $"Request failed {code}. Please try again.".Trim() });
-            Logger.LogError(httpEx, "Ask streaming request failed");
+            Logger.LogError("Ask streaming request failed {Status}", httpEx.StatusCode);
         }
         catch (Exception ex)
         {
             _conversation.Add(new ConversationMessage { Role = ConversationRole.Error, Text = $"Unexpected error: {ex.Message}" });
-            Logger.LogError(ex, "Ask streaming call threw");
+            Logger.LogError("Ask streaming call threw {ErrorType}", ex.GetType().Name);
         }
         finally
         {
@@ -1187,7 +1176,7 @@
             {
                 _conversation.Add(new ConversationMessage { Role = ConversationRole.Error, Text = errorMsg });
             }
-            Logger.LogError("ErrorContent from agent: {Error}", errorMsg);
+            Logger.LogError("Ask returned an agent error");
             _toolGroupInterrupted = true;
         }
     }

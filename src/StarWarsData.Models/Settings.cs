@@ -312,6 +312,12 @@ public class SettingsOptions
     /// <summary>Days a Copilot trace is kept before the TTL index deletes it.</summary>
     public int CopilotTraceRetentionDays { get; set; } = 90;
 
+    /// <summary>Independent of answer-quality telemetry. Disable writes without disabling export or erasure.</summary>
+    public bool SubmissionAuditEnabled { get; set; } = true;
+
+    /// <summary>New submissions expire after 1–30 days. Values outside that range fail startup.</summary>
+    public int SubmissionRetentionDays { get; set; } = 30;
+
     /// <summary>Single unified database for all collections (app data + Hangfire).</summary>
     /// <remarks>Defaults to dev — production overrides via appsettings or env var Settings__DatabaseName.</remarks>
     public string DatabaseName { get; set; } = "starwars-dev";
@@ -459,6 +465,7 @@ public static class Collections
     public const string GenaiHolocronProgress = "genai.holocron_progress";
 
     // ── Chat ──
+    public const string ChatSubmissions = "chat.submissions";
     public const string ChatSessions = "chat.sessions";
     public const string UserSettings = "chat.user_settings";
 

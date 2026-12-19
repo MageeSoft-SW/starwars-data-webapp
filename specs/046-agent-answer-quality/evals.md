@@ -160,7 +160,7 @@ Ask (`POST /kernel/stream`, surface `ask`) and SP-4 (`POST /copilot/stream`, sur
 
 Ask saves submitted questions to the existing history location even when streaming throws. Guest history stays in browser storage and signed-in history uses account-scoped `chat.sessions` with its existing export and deletion controls. An interrupted save stops at the submitted question and skips AI title generation. SP-4 has no server-side conversation history. Do not sum history rows and traces to estimate submissions, since history can also include imported sessions.
 
-**Decision: metadata only.** The Privacy page says the site stores "your Ask AI conversations" for signed-in users and, for anonymous visitors, only an in-memory IP address for rate limiting. Storing Copilot message text, even for signed-in users, is a new category of personal data. It would need a Privacy-page change, and the export and "Delete All My Data" endpoints would have to cover it. That is the owner's call, so this change stores no user-authored content at all.
+**Trace contract.** Traces remain metadata only. The separately encrypted [message audit](../../eng/docs/chat-submissions.md) has its own access, retention and erasure rules. Evals disable audit writes even when their database connection is writable. Chat and classifier spans omit sensitive data. The guardrail classifies tool results before they leave memory and attaches only an outcome to the tool span.
 
 | Stored | Not stored |
 | --- | --- |
@@ -179,7 +179,7 @@ Ask saves submitted questions to the existing history location even when streami
 
 **Access.** Nothing in the product reads the collection, and it is under `chat.*`, which the agents' data tools must not reach (FR-2).
 
-**If message text is wanted later**: update the Privacy page (what is collected, legal basis, retention), store it only for authenticated users with their user id, and extend `UserSettingsController` export and erasure to the collection, in the same PR. `CopilotTraceTests.Bson_RoundTrips_AndHasNoFieldThatCouldHoldUserContent` pins the field list so this cannot happen by accident.
+`CopilotTraceTests.Bson_RoundTrips_AndHasNoFieldThatCouldHoldUserContent` pins the trace field list. Never join the audit collection to these traces or use it as an eval dataset.
 
 Example analysis (mongosh, read-only):
 

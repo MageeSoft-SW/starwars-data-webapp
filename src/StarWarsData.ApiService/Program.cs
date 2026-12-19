@@ -1,10 +1,12 @@
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 using MongoDB.Driver;
 using OpenAI;
+using StarWarsData.ApiService.Features.Chat;
 using StarWarsData.ApiService.Features.InternalAuth;
 using StarWarsData.Models;
 using StarWarsData.ServiceDefaults;
@@ -26,11 +28,18 @@ builder.Services.AddMemoryCache();
 builder.AddMongoDBClient(connectionName: "mongodb");
 builder.AddStarWarsDataCore();
 
+var protection = builder.Services.AddDataProtection();
+if (builder.Configuration["DataProtection:KeyDirectory"] is { Length: > 0 } directory)
+    protection.PersistKeysToFileSystem(new DirectoryInfo(directory));
+
+builder.Services.AddOptions<SettingsOptions>().Validate(o => o.SubmissionRetentionDays is >= 1 and <= 30, "SubmissionRetentionDays must be between 1 and 30.").ValidateOnStart();
+
 #pragma warning disable CS8634 // McpClient registration is intentionally nullable
 builder
     .Services.AddHttpContextAccessor()
-    .AddDataProtection()
-    .Services.AddSingleton<AskRateLimiter>()
+    .AddScoped<SubmissionAudit>()
+    .AddSingleton<SubmissionRetention>()
+    .AddSingleton<AskRateLimiter>()
     .AddSingleton<SearchRateLimiter>()
     .AddSingleton<UserSettingsService>()
     .AddSingleton<CorpusStatsService>()
@@ -90,7 +99,7 @@ builder
         return new ChatClientBuilder(sp.GetRequiredService<OpenAIClient>().GetResponsesClient().AsIChatClient(settings.OpenAiModel))
             .Use(c => new ReasoningEffortChatClient(c, settings.AskReasoningEffort))
             .Use(c => new ServiceTierChatClient(c, settings.OpenAiServiceTier))
-            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = true)
+            .UseOpenTelemetry(configure: t => t.EnableSensitiveData = false)
             .Build();
     })
     .AddKeyedSingleton<McpClient?>("mongodb-mcp", (sp, _) =>
@@ -246,6 +255,9 @@ app.Use(
         await next();
     }
 );
+
+// After admission, before streaming. Independent of the optional metadata recorder.
+app.UseMiddleware<SubmissionMiddleware>();
 
 // Metadata-only trace of each Ask or Copilot request (tool sequence, counts, page, timings) for
 // answer-quality analysis — no message text, no user id. Observes via the buffered body and the

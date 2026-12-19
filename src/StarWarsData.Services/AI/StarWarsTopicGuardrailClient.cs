@@ -152,17 +152,17 @@ public sealed class StarWarsTopicGuardrail
             var result = JsonSerializer.Deserialize<TopicClassification>(json);
             _aiStatus?.RecordSuccess("guardrail");
             var offTopic = result is { IsStarWarsRelated: false };
-            GuardrailTelemetry.Record(_logger, GuardrailTelemetry.Names.Topic, offTopic ? "blocked" : "allowed", offTopic ? result?.Reason : null, offTopic ? LogLevel.Information : LogLevel.Debug);
+            GuardrailTelemetry.Record(_logger, GuardrailTelemetry.Names.Topic, offTopic ? "blocked" : "allowed", null, offTopic ? LogLevel.Information : LogLevel.Debug);
             return offTopic;
         }
         catch (JsonException ex)
         {
-            GuardrailTelemetry.Record(_logger, GuardrailTelemetry.Names.Topic, "unparseable_fail_open", ex.Message);
+            GuardrailTelemetry.Record(_logger, GuardrailTelemetry.Names.Topic, "unparseable_fail_open", ex.GetType().Name);
             return false; // fail-open: allow request through if classification fails
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger?.LogWarning(ex, "Topic guardrail classification failed, allowing request through");
+            _logger?.LogWarning("Topic guardrail classification failed ({ErrorType}), allowing request through", ex.GetType().Name);
             GuardrailTelemetry.Record(null, GuardrailTelemetry.Names.Topic, "error_fail_open", ex.GetType().Name);
             _aiStatus?.RecordError("guardrail", ex);
             return false; // fail-open: allow request through if OpenAI call fails

@@ -222,24 +222,8 @@ public sealed class ToolCallBudgetMiddleware
         }
         catch (Exception ex)
         {
-            // When a tool's invocation throws (arg-binding failure, unhandled exception,
-            // cancellation), M.E.AI substitutes an 'Error: Function failed. Exception: ...'
-            // string in the result that AGUI hosting then writes raw to the wire — see
-            // Design-041 root-cause notes. Logging here gives us the actual exception +
-            // bad arguments without instrumenting the SSE stream itself, which is the only
-            // reliable way to chase model-arg-shape regressions.
-            string argsJson;
-            try
-            {
-                argsJson = System.Text.Json.JsonSerializer.Serialize(context.Arguments);
-            }
-            catch
-            {
-                argsJson = "<unserializable>";
-            }
-            if (argsJson.Length > 1200)
-                argsJson = argsJson[..1200] + "...";
-            _logger.LogError(ex, "ToolCall #{Count} {ToolName} threw: {Message}; args={Args}", count, name, ex.Message, argsJson);
+            // Arguments and exception messages can echo a user's question.
+            _logger.LogError("ToolCall #{Count} {ToolName} threw {ErrorType}", count, name, ex.GetType().Name);
 
             // SAFETY NET (Design-041): a render_* tool that throws — almost always an
             // argument-binding mismatch on a shape the model invented (years-as-numbers,

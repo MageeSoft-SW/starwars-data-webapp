@@ -2,9 +2,16 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using StarWarsData.Models;
 using StarWarsData.Models.Entities;
 
 namespace StarWarsData.Services.AI.RequestContext;
+
+/// <summary>Request-local only. Null text identifies a page-tool continuation.</summary>
+public sealed class SubmittedTurn(string? text)
+{
+    public string? Text { get; } = text;
+}
 
 /// <summary>
 /// Reads the most recent user message from an AGUI POST body, parses the
@@ -74,17 +81,29 @@ public static class AguiEnvelopeParserMiddleware
         // Walk the messages array backwards to find the most recent user message.
         // It's the one carrying the envelope this turn.
         string? content = null;
+        var continuation = false;
         for (int i = messages.GetArrayLength() - 1; i >= 0; i--)
         {
             var msg = messages[i];
             if (msg.TryGetProperty("role", out var role) && role.GetString() == "user" && msg.TryGetProperty("content", out var c) && c.ValueKind == JsonValueKind.String)
             {
                 content = c.GetString();
+                continuation = i != messages.GetArrayLength() - 1;
                 break;
             }
         }
         if (string.IsNullOrEmpty(content))
             return;
+
+        if (ChatSubmission.Length(context.Request.Headers[ChatSubmission.LengthHeader]) is int length && length <= content.Length)
+        {
+            var prompt = content[^length..];
+            if (!string.IsNullOrWhiteSpace(prompt))
+                context.Features.Set(new SubmittedTurn(continuation ? null : prompt));
+
+            // Never let bracketed text in a user's question become page metadata or an effort tag.
+            content = content[..^length];
+        }
 
         var ctx = context.RequestServices.GetService<CurrentRequestContext>();
         if (ctx is null)
@@ -104,13 +123,25 @@ public static class AguiEnvelopeParserMiddleware
             ctx.Realm = realm;
         }
 
-        if (PageRx.Match(content) is { Success: true } pm)
+        // Selection and filter values can themselves contain bracketed examples. Only the
+        // fixed part of the envelope can supply traceable page/subject metadata.
+        var metadata = PageMetadataPrefix(content);
+        if (PageRx.Match(metadata) is { Success: true } pm)
             ctx.Page = pm.Groups[1].Value;
 
-        if (SubjectIdRx.Match(content) is { Success: true } sm && int.TryParse(sm.Groups[1].Value, out var sid))
+        if (SubjectIdRx.Match(metadata) is { Success: true } sm && int.TryParse(sm.Groups[1].Value, out var sid))
             ctx.SubjectId = sid;
 
         ctx.ReasoningEffort = ParseEffort(content);
+    }
+
+    internal static string PageMetadataPrefix(string envelope)
+    {
+        var end = envelope.IndexOf("[SELECTION:", StringComparison.OrdinalIgnoreCase);
+        if (end >= 0)
+            envelope = envelope[..end];
+        end = envelope.IndexOf("[FACETS:", StringComparison.OrdinalIgnoreCase);
+        return end >= 0 ? envelope[..end] : envelope;
     }
 
     /// <summary>

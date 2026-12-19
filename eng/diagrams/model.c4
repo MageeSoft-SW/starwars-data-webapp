@@ -186,6 +186,9 @@ model {
         characterTimelines = database "genai.character_timelines" {
           description "AI-generated character biographical timelines"
         }
+        chatSubmissions = database "chat.submissions" {
+          description "Encrypted Ask and SP-4 submissions, owner-scoped and TTL-limited"
+        }
         chatSessions = database "chat.sessions" {
           description "User chat history, settings, encrypted BYOK keys"
         }
@@ -274,5 +277,6 @@ model {
   unraid.swdata.apiservice.controllers -> unraid.swdata.mongodb.galaxyYears "Galaxy map year data + overview"
   unraid.swdata.apiservice.controllers -> unraid.swdata.mongodb.timelineEvents "Timeline page"
   unraid.swdata.apiservice.controllers -> unraid.swdata.mongodb.characterTimelines "Character timelines page"
+  unraid.swdata.apiservice -> unraid.swdata.mongodb.chatSubmissions "Record accepted submissions, export or erase by owner"
   unraid.swdata.apiservice.controllers -> unraid.swdata.mongodb.chatSessions "Chat history, user settings"
 }

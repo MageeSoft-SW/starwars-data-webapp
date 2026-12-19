@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using StarWarsData.Models;
 
 namespace StarWarsData.ApiService.Features.InternalAuth;
 
@@ -15,6 +16,9 @@ public interface IInternalCaller
 
     /// <summary>Realm roles of the signed-in user (empty when anonymous).</summary>
     IReadOnlyList<string> Roles { get; }
+
+    /// <summary>Digest of the random HttpOnly browser capability. Never used for authenticated callers.</summary>
+    string? GuestProof { get; }
 
     bool IsAuthenticated { get; }
 
@@ -33,6 +37,8 @@ public sealed class InternalCaller(IHttpContextAccessor accessor) : IInternalCal
     HttpContext Context => accessor.HttpContext ?? throw new InvalidOperationException("IInternalCaller used outside a request.");
 
     public string? UserId => FromRequest(Context.Request).UserId;
+
+    public string? GuestProof => !IsAuthenticated && Context.Request.Headers[ChatSubmission.GuestHeader].ToString() is { Length: 64 } proof && proof.All(char.IsAsciiHexDigit) ? proof : null;
 
     public IReadOnlyList<string> Roles => FromRequest(Context.Request).Roles;
 

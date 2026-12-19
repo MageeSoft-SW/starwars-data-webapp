@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using StarWarsData.Models;
 
 namespace StarWarsData.Frontend.Services;
 
@@ -24,6 +25,8 @@ public class UserIdDelegatingHandler(IHttpContextAccessor httpContextAccessor, I
             request.Headers.TryAddWithoutValidation(InternalTokenHeader, internalToken);
         }
 
+        request.Headers.Remove("X-User-Id");
+        request.Headers.Remove("X-User-Roles");
         var httpContext = httpContextAccessor.HttpContext;
         if (httpContext?.User.Identity?.IsAuthenticated == true)
         {
@@ -31,18 +34,25 @@ public class UserIdDelegatingHandler(IHttpContextAccessor httpContextAccessor, I
 
             if (!string.IsNullOrEmpty(userId))
             {
-                request.Headers.Remove("X-User-Id");
                 request.Headers.Add("X-User-Id", userId);
 
                 var roles = httpContext.User.FindAll("roles").Select(c => c.Value).Distinct();
                 var rolesHeader = string.Join(",", roles);
                 if (!string.IsNullOrEmpty(rolesHeader))
                 {
-                    request.Headers.Remove("X-User-Roles");
                     request.Headers.Add("X-User-Roles", rolesHeader);
                 }
             }
         }
+
+        // Only our server-side client supplies this proof, never a browser request header.
+        request.Headers.Remove(ChatSubmission.GuestHeader);
+        if (
+            httpContext?.User.Identity?.IsAuthenticated != true
+            && request.RequestUri?.AbsolutePath is "/kernel/stream" or "/copilot/stream" or "/api/chat/submissions"
+            && GuestChatCookie.Proof(httpContext) is { } proof
+        )
+            request.Headers.Add(ChatSubmission.GuestHeader, proof);
 
         return base.SendAsync(request, cancellationToken);
     }

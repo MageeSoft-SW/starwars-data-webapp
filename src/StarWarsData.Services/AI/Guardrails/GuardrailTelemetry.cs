@@ -48,8 +48,8 @@ public static class GuardrailTelemetry
     }
 
     /// <summary>
-    /// Records one guardrail event. <paramref name="detail"/> goes to the log and the span event
-    /// only (never a metric tag — it is unbounded).
+    /// Allow detail only for input length/count diagnostics. Other guardrails can carry user text,
+    /// tool arguments or generated links, so report their stable outcomes alone.
     /// </summary>
     public static void Record(ILogger? logger, string guardrail, string outcome, string? detail = null, LogLevel level = LogLevel.Warning, AgentTurnState? turn = null)
     {
@@ -68,13 +68,13 @@ public static class GuardrailTelemetry
                 { TagPrefix + "outcome", outcome },
                 { TagPrefix + "agent", agent },
             };
-            if (detail is not null)
-                tags.Add(TagPrefix + "detail", Truncate(detail, 300));
+            if (guardrail == Names.Input && detail is not null)
+                tags.Add(TagPrefix + "detail", detail);
             activity.AddEvent(new ActivityEvent("starwars.guardrail", tags: tags));
         }
 
         if (logger is not null && logger.IsEnabled(level))
-            logger.Log(level, "Guardrail {Guardrail} → {Outcome} (agent {Agent}): {Detail}", guardrail, outcome, agent, Truncate(detail ?? "", 600));
+            logger.Log(level, "Guardrail {Guardrail} → {Outcome} (agent {Agent})", guardrail, outcome, agent);
     }
 
     /// <summary>Tags the current activity with the per-turn tallies (one tag per "guardrail:outcome").</summary>
@@ -86,6 +86,4 @@ public static class GuardrailTelemetry
             activity.SetTag(TagPrefix + "count." + key.Replace(':', '.'), count);
         activity.SetTag(TagPrefix + "tool_calls", turn.ToolCallCount);
     }
-
-    static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 }
