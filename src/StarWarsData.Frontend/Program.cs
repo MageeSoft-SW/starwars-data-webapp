@@ -63,6 +63,7 @@ builder
     .AddAuthorizationBuilder();
 
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddSingleton(new GuestChatCookie(audit.Enabled));
 
 builder
     .Services.AddMudServices()
@@ -162,8 +163,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthorization();
-if (audit.Enabled)
-    app.Use(GuestChatCookie.IssueAsync);
+app.MapPost("/chat/guest-cookie", (HttpContext context, GuestChatCookie cookie) => cookie.Check(context));
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();

@@ -45,14 +45,10 @@ public class UserIdDelegatingHandler(IHttpContextAccessor httpContextAccessor, I
             }
         }
 
-        // Only our server-side client supplies this proof, never a browser request header.
-        request.Headers.Remove(ChatSubmission.GuestHeader);
-        if (
-            httpContext?.User.Identity?.IsAuthenticated != true
-            && request.RequestUri?.AbsolutePath is "/kernel/stream" or "/copilot/stream" or "/api/chat/submissions"
-            && GuestChatCookie.Proof(httpContext) is { } proof
-        )
-            request.Headers.Add(ChatSubmission.GuestHeader, proof);
+        // GuestChatCookie sets the proof on a dedicated server-side client after a fresh
+        // browser check. The circuit's original request cookies may be absent or stale.
+        if (httpContext?.User.Identity?.IsAuthenticated == true || request.RequestUri?.AbsolutePath is not ("/kernel/stream" or "/copilot/stream" or "/api/chat/submissions"))
+            request.Headers.Remove(ChatSubmission.GuestHeader);
 
         return base.SendAsync(request, cancellationToken);
     }

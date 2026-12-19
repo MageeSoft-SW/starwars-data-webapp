@@ -7,6 +7,7 @@
 @using StarWarsData.Frontend.Services
 @inject SubmissionNoticeSettings Audit
 @inject IHttpClientFactory HttpClientFactory
+@inject GuestChatCookie GuestCookie
 @inject GlobalFilterService GlobalFilterService
 @inject LayoutService Layout
 @inject PageContextService PageContext
@@ -270,6 +271,10 @@
     @* ── Input ── *@
     <div class="copilot-input">
         <SubmissionNotice />
+        @if (_cookieError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true">@_cookieError</MudAlert>
+        }
         <EditForm Model="_model" OnValidSubmit="SubmitAsync">
             <DataAnnotationsValidator />
             <div class="d-flex gap-1 align-center pa-2">
@@ -400,6 +405,7 @@
 
     private CopilotModel _model = new();
     private bool _loading;
+    private string? _cookieError;
     private ElementReference _messagesContainer;
 
 
@@ -504,8 +510,15 @@
         if (string.IsNullOrWhiteSpace(_model.Prompt) || _loading) return;
 
         var userPrompt = _model.Prompt.Trim();
-        _model.Prompt = "";
         _loading = true;
+        using var http = HttpClientFactory.CreateClient("StarWarsData");
+        _cookieError = await GuestCookie.PrepareAsync(JS, http, _isAuthenticated, forSend: true);
+        if (_cookieError is not null || _model.Prompt?.Trim() != userPrompt)
+        {
+            _loading = false;
+            return;
+        }
+        _model.Prompt = "";
 
         _conversation.Add(new Msg { Role = Role.User, Text = userPrompt });
 
@@ -555,7 +568,6 @@
             var updates = new List<ChatResponseUpdate>();
 
             // Keep this submission's headers across all AG-UI page-tool continuations.
-            using var http = HttpClientFactory.CreateClient("StarWarsData");
             ChatSubmission.Mark(http, userPrompt.Length, Audit.Enabled);
             using var chat = new AGUIChatClient(new AGUIChatClientOptions(http, "copilot/stream"))
                 .AsBuilder().UseFunctionInvocation(LoggerFactory).Build();

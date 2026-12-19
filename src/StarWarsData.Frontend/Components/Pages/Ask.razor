@@ -4,6 +4,7 @@
 @using Microsoft.Extensions.AI
 @inject SubmissionNoticeSettings Audit
 @inject IHttpClientFactory HttpClientFactory
+@inject GuestChatCookie GuestCookie
 @inject ChatHistoryService ChatHistory
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
@@ -282,6 +283,10 @@
             </div>
 
             <SubmissionNotice />
+            @if (_cookieError is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_cookieError</MudAlert>
+            }
             @* Input row — single responsive layout: auto-growing text field + icon-only send button. *@
             <EditForm Model="_model" OnValidSubmit="SubmitAsync">
                 <DataAnnotationsValidator />
@@ -438,6 +443,7 @@
 
     private AskModel _model = new();
     private bool _loading;
+    private string? _cookieError;
     private ElementReference _messagesContainer;
 
 
@@ -831,8 +837,15 @@
         if (string.IsNullOrWhiteSpace(_model.Prompt) || _loading) return;
 
         var userPrompt = _model.Prompt.Trim();
-        _model.Prompt = "";
         _loading = true;
+        using var http = Http;
+        _cookieError = await GuestCookie.PrepareAsync(JS, http, _isAuthenticated, forSend: true);
+        if (_cookieError is not null || _model.Prompt?.Trim() != userPrompt)
+        {
+            _loading = false;
+            return;
+        }
+        _model.Prompt = "";
 
         // UI bubble shows raw prompt; the wire-format message carries the envelope.
         var submitted = new ConversationMessage { Role = ConversationRole.User, Text = userPrompt };
@@ -863,7 +876,6 @@
         {
             var updates = new List<ChatResponseUpdate>();
 
-            using var http = Http;
             ChatSubmission.Mark(http, userPrompt.Length, Audit.Enabled);
             using var chat = new AGUIChatClient(new AGUIChatClientOptions(http, "kernel/stream"));
             await foreach (var update in chat.GetStreamingResponseAsync(_chatMessages, options: null, cts.Token))

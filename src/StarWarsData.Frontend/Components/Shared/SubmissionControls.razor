@@ -1,5 +1,6 @@
 @inject IHttpClientFactory Clients
 @inject IJSRuntime JS
+@inject GuestChatCookie GuestCookie
 
 <MudPaper Outlined="true" Class="pa-4">
     <MudStack Spacing="2">
@@ -33,6 +34,7 @@
 </MudPaper>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
     private bool _busy, _confirm, _failed;
     private string? _status;
 
@@ -45,6 +47,13 @@
         try
         {
             using var http = Clients.CreateClient("StarWarsData");
+            var authenticated = (await AuthState).User.Identity?.IsAuthenticated == true;
+            if (await GuestCookie.PrepareAsync(JS, http, authenticated, forSend: false) is { } error)
+            {
+                _failed = true;
+                _status = error;
+                return;
+            }
             const string path = "api/chat/submissions";
             using var response = erase ? await http.DeleteAsync(path) : await http.GetAsync(path);
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
