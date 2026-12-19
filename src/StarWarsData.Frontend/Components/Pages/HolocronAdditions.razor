@@ -107,7 +107,7 @@
             if (ReferenceEquals(_cts, cts))
                 _summary = result;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
         catch (Exception)
         {
             if (ReferenceEquals(_cts, cts))

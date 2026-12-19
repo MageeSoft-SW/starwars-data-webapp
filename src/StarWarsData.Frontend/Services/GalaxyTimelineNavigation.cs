@@ -40,7 +40,8 @@ public static class GalaxyTimelineNavigation
 
     public const string Route = "/galaxy-map";
 
-    public static string Format(int year) => year <= 0 ? $"{Math.Abs(year)} BBY" : $"{year} ABY";
+    // long: Math.Abs(int.MinValue) overflows, and a direct URL can carry any int.
+    public static string Format(int year) => year <= 0 ? $"{Math.Abs((long)year)} BBY" : $"{year} ABY";
 
     /// <summary>
     /// Turns what the user said ("382" + "BBY") into the signed year the data uses. With no era the

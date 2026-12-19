@@ -54,7 +54,8 @@ public sealed record HolocronAdditionsScope(string? Continuity, string? Realm)
         if (Continuity is not null)
             filter["continuity"] = Continuity;
         if (Realm is not null)
-            filter["realm"] = new BsonDocument("$in", new BsonArray { Realm, nameof(RealmKind.Unknown) });
+            // null matches a missing field too: a node with no realm recorded is Unknown (see RealmMatches).
+            filter["realm"] = new BsonDocument("$in", new BsonArray { Realm, nameof(RealmKind.Unknown), BsonNull.Value, "" });
         return filter;
     }
 

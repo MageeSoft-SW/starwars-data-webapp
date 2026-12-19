@@ -52,6 +52,18 @@ public class GalaxyTimelineNavigationTests
     }
 
     [TestMethod]
+    [DataRow(int.MinValue)]
+    [DataRow(int.MaxValue)]
+    public void Resolve_ExtremeUrlYear_IsOutOfRangeWithoutThrowing(int requested)
+    {
+        var r = GalaxyTimelineNavigation.Resolve(requested, [-400, 0], -400, 140);
+        Assert.AreEqual(TimelineYearOutcome.OutOfRange, r.Outcome);
+        Assert.IsNull(r.Year);
+        StringAssert.Contains(r.Message, "outside the timeline");
+        Assert.AreEqual("2147483648 BBY", GalaxyTimelineNavigation.Format(int.MinValue));
+    }
+
+    [TestMethod]
     public void Resolve_TieBreaksToEarlierYear()
     {
         var r = GalaxyTimelineNavigation.Resolve(-5, [-10, 0], -10, 0);

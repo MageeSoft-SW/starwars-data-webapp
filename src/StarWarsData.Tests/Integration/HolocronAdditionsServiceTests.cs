@@ -200,7 +200,7 @@ public sealed class HolocronAdditionsServiceTests
                 ScopedNode(2, "Canon", "Starwars"),
                 ScopedNode(3, "Legends", "Starwars", new BsonDocument("Era", new BsonArray { "Old Republic" })),
                 ScopedNode(4, "Canon", "Real", new BsonDocument("Occupation", new BsonArray { "Actor" })),
-                ScopedNode(5, "Canon", null), // realm never recorded: Unknown, which no realm filter hides
+                ScopedNode(5, "Canon", null, new BsonDocument("Rank", new BsonArray { "Captain" })), // realm never recorded: Unknown, which no realm filter hides
             ]);
         await db.GetCollection<BsonDocument>(Collections.KgEdges)
             .InsertManyAsync([
@@ -246,7 +246,7 @@ public sealed class HolocronAdditionsServiceTests
         Assert.AreEqual(200.0, s.Edges.Percent);
         Assert.AreEqual(1, s.Attributes.Additional, "Species; not the Legends or Real node");
         Assert.AreEqual(1, s.Attributes.EnrichmentRows);
-        Assert.AreEqual(1, s.Attributes.Baseline, "Affiliation only: the empty list and the Legends/Real nodes are not in scope");
+        Assert.AreEqual(2, s.Attributes.Baseline, "Affiliation plus the realm-less (Unknown) node Rank: the empty list and the Legends/Real nodes are not in scope");
         Assert.AreEqual(1, s.Refinements.ExtraValuesOnExistingAttributes, "only the Canon augment");
         Assert.AreEqual(1, s.Refinements.AnnotatedEdges, "only the Canon annotation");
         Assert.AreEqual(0, s.Refinements.EdgeYearsFilled, "the only gap fill is on a Real edge");
