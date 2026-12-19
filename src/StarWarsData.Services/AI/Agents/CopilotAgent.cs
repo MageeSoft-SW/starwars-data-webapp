@@ -109,6 +109,8 @@ public sealed class CopilotAgent(
 
         var agentOptions = new ChatClientAgentOptions
         {
+            // AGUI hosting 1.29 requires a non-empty agent Name (MapAGUIServer throws otherwise).
+            Name = "copilot",
             ChatOptions = new ChatOptions { Instructions = instructions, Tools = tools },
             UseProvidedChatClientAsIs = true,
             AIContextProviders = skills is null ? null : [skills],

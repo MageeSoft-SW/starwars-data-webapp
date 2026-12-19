@@ -3,7 +3,7 @@
     <UserSecretsId>c5648209-7bae-4fca-979c-2a85b43c869d</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Aspire.MongoDB.Driver" Version="17.0.0" />
+    <PackageReference Include="Aspire.MongoDB.Driver" Version="17.0.2" />
     <!--
       AGUI hosting bumped 2026-11-28 from 1.13.0-preview.260703.1 → 1.28.0-preview.261106.1 alongside
       Microsoft.Agents.AI 1.28.0. From this line the hosting package is built on the official AG-UI SDK
@@ -11,16 +11,18 @@
       MapAGUI → MapAGUIServer. The Frontend client moved from the deprecated Microsoft.Agents.AI.AGUI to
       AGUI.Client. History: 2026-05-26 a hosting/client minor mismatch broke every second turn (server
       converter threw on the new "reasoning" role) — keep the protocol packages in lock-step.
+      2026-12-19: → 1.29.0-preview.261207.1 with Microsoft.Agents.AI 1.29.0; MapAGUIServer now throws unless the
+      agent has a Name (AskAIAgent "ask-ai", CopilotAgent "copilot"). AGUI.* 1.0.1 is still the latest.
       See feedback_agui_versions_align_*.
     -->
-    <PackageReference Include="Microsoft.Agents.AI.Hosting.AGUI.AspNetCore" Version="1.28.0-preview.261106.1" />
-    <!-- Direct pins: hosting 1.28 only requires AGUI.* >= 1.0.0; match the Frontend's AGUI.Client 1.0.1 exactly. -->
+    <PackageReference Include="Microsoft.Agents.AI.Hosting.AGUI.AspNetCore" Version="1.29.0-preview.261207.1" />
+    <!-- Direct pins: hosting 1.29 requires AGUI.Server and AGUI.Abstractions >= 1.0.1; keep them aligned at 1.0.1, matching the Frontend AGUI.Client. -->
     <PackageReference Include="AGUI.Abstractions" Version="1.0.1" />
     <PackageReference Include="AGUI.Server" Version="1.0.1" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.28.0" />
-    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.0.1" />
-    <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.29.0" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
     <PackageReference Include="OpenAI" Version="2.15.0" />
   </ItemGroup>
   <ItemGroup>

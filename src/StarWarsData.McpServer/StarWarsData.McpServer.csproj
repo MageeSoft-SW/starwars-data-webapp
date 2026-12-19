@@ -8,11 +8,11 @@
     <UserSecretsId>7d1f0c3e-5a2b-4c8e-9f61-2b3d4e5f6a70</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Aspire.MongoDB.Driver" Version="17.0.0" />
+    <PackageReference Include="Aspire.MongoDB.Driver" Version="17.0.2" />
     <!-- Official MCP C# SDK; 2.x implements protocol 2026-07-28 (stateless) and still answers legacy initialize. -->
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
     <!-- Cloudflare Access assertion (Cf-Access-Jwt-Assertion) validation on the public route. -->
-    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
     <!-- Direct override: Microsoft.IdentityModel.Tokens 8.19.2 resolves Microsoft.Bcl.Cryptography 11.0.0, inside GHSA-jhxf-6qff-p2jg / CVE-2026-128145 (fixed 11.0.1). Remove once IdentityModel resolves >= 11.0.1 on its own. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>

@@ -3,10 +3,10 @@
     <NoWarn>$(NoWarn);EXTEXP0001;RZ2001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Aspire.Keycloak.Authentication" Version="17.0.0-preview.1.26567.5" />
+    <PackageReference Include="Aspire.Keycloak.Authentication" Version="17.0.2-preview.1.26615.6" />
     <!-- Direct override: Aspire.Keycloak.Authentication → JwtBearer/OpenIdConnect 11.0.0 → Microsoft.IdentityModel.Tokens 8.19.2 resolves Microsoft.Bcl.Cryptography 11.0.0, inside GHSA-jhxf-6qff-p2jg / CVE-2026-128145 (fixed 11.0.1, published 2026-12-10). Remove once the IdentityModel / ASP.NET Core 11.0.x chain resolves >= 11.0.1 on its own. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
-    <PackageReference Include="Keycloak.AuthServices.Authorization" Version="3.0.0" />
+    <PackageReference Include="Keycloak.AuthServices.Authorization" Version="3.0.2" />
     <!--
       AGUI client migrated 2026-11-28 from the deprecated Microsoft.Agents.AI.AGUI (last: 1.13.0-preview.260703.1,
       marked Legacy on nuget.org with AGUI.Abstractions as the alternative) to the official AG-UI protocol SDK
@@ -17,12 +17,12 @@
     -->
     <PackageReference Include="AGUI.Client" Version="1.0.1" />
     <!-- Direct pins: AGUI.Client 1.0.1 only requires Microsoft.Extensions.AI(.Abstractions) >= 10.6.0. Keep both on the
-         same 10.11.x line as Microsoft.Agents.AI 1.28 in Services/ApiService so UseFunctionInvocation (M.E.AI) and the
+         same 11.1.0 as Services (flows it to ApiService/Admin/McpServer/Tests alongside Microsoft.Agents.AI 1.29) so UseFunctionInvocation (M.E.AI) and the
          content types (Abstractions) don't drift apart. -->
-    <PackageReference Include="Microsoft.Extensions.AI" Version="11.0.1" />
-    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="11.0.1" />
-    <PackageReference Include="MudBlazor" Version="9.14.0" />
-    <PackageReference Include="MudBlazor.Markdown" Version="9.12.0" />
+    <PackageReference Include="Microsoft.Extensions.AI" Version="11.1.0" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="11.1.0" />
+    <PackageReference Include="MudBlazor" Version="9.16.0" />
+    <PackageReference Include="MudBlazor.Markdown" Version="9.15.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\StarWarsData.ServiceDefaults\StarWarsData.ServiceDefaults.csproj" />

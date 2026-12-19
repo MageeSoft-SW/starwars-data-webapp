@@ -982,6 +982,7 @@ public class AguiWireContractTests
             AIAgent agent = chatClient.AsAIAgent(
                 new ChatClientAgentOptions
                 {
+                    Name = "test-agent",
                     ChatOptions = new ChatOptions { Instructions = "test", Tools = serverTools ?? [] },
                     UseProvidedChatClientAsIs = true,
                     AIContextProviders = contextProviders,
