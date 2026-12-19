@@ -1,0 +1,55 @@
+@using StarWarsData.Models.Holocron
+
+<MudPaper Outlined="true" Class="pa-4 h-100">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+        <MudIcon Icon="@Icon" Color="Color.Tertiary" />
+        <MudText Typo="Typo.h6" HtmlTag="h2">@Title</MudText>
+    </MudStack>
+    <MudText Typo="Typo.h3">@Metric.Additional.ToString("N0")</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary">
+        distinct @Unit
+        @if (Metric.EnrichmentRows > Metric.Additional)
+        {
+            <span>(from @Metric.EnrichmentRows.ToString("N0") enrichment rows, deduplicated)</span>
+        }
+    </MudText>
+
+    <MudDivider Class="my-3" />
+    @if (Metric.Percent is { } percent)
+    {
+        <MudText Typo="Typo.subtitle1">+@percent.ToString("0.##")% over the baseline</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            @Metric.Additional.ToString("N0") ÷ @Metric.Baseline.ToString("N0") @Metric.BaselineDescription
+        </MudText>
+    }
+    else
+    {
+        <MudText Typo="Typo.subtitle1">Percentage unavailable</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">The baseline (@Metric.BaselineDescription) is empty, so there is nothing to divide by.</MudText>
+    }
+
+    @if (Metric.Top.Count > 0)
+    {
+        <MudText Typo="Typo.subtitle2" Class="mt-3">@BreakdownTitle</MudText>
+        <MudSimpleTable Dense="true" Style="overflow-x:auto" Elevation="0">
+            <tbody>
+                @foreach (var row in Metric.Top)
+                {
+                    <tr><td>@row.Name</td><td class="text-right">@row.Count.ToString("N0")</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+    else if (Metric.Additional == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mt-3">No additional @Unit right now: every Active enrichment of this kind is already present in the base graph.</MudText>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = null!;
+    [Parameter, EditorRequired] public string Icon { get; set; } = null!;
+    [Parameter, EditorRequired] public HolocronAdditionMetric Metric { get; set; } = null!;
+    [Parameter, EditorRequired] public string Unit { get; set; } = null!;
+    [Parameter, EditorRequired] public string BreakdownTitle { get; set; } = null!;
+}

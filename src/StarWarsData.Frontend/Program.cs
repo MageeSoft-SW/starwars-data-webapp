@@ -69,13 +69,15 @@ builder
     .AddScoped<EndpointService>()
     .AddScoped<NavigationService>()
     .AddScoped<GlobalFilterService>()
+    .AddScoped<TableColumnPreferences>()
     .AddScoped<ChatHistoryService>()
     .AddScoped<LayoutService>()
     .AddScoped<PageContextService>()
     .AddScoped<PageControlService>()
     .AddScoped<GlobalCopilotToolsService>()
     .AddScoped<WookieepediaArticleModalService>()
-    .AddGlobalCopilotTool<WookieepediaArticleToolFactory>();
+    .AddGlobalCopilotTool<WookieepediaArticleToolFactory>()
+    .AddGlobalCopilotTool<GalaxyTimelineToolFactory>();
 
 // Register a named HttpClient for the API service
 // SSE streaming is long-lived; the default 30s total timeout from StandardResilienceHandler kills it

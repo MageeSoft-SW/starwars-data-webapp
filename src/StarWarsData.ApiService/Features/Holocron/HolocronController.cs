@@ -4,6 +4,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using StarWarsData.Models;
 using StarWarsData.Models.Entities;
+using StarWarsData.Models.Holocron;
 using StarWarsData.Services.AI.Agents;
 using StarWarsData.Services.AI.Agents.Holocron;
 
@@ -40,6 +41,7 @@ public class HolocronController : ControllerBase
     readonly ILogger<HolocronController> _logger;
     readonly IOptions<SettingsOptions> _settings;
     readonly IMongoDatabase _db;
+    readonly HolocronAdditionsService _additions;
 
     public HolocronController(
         HolocronJobService jobService,
@@ -47,7 +49,8 @@ public class HolocronController : ControllerBase
         IServiceScopeFactory scopeFactory,
         ILogger<HolocronController> logger,
         IMongoClient mongoClient,
-        IOptions<SettingsOptions> settings
+        IOptions<SettingsOptions> settings,
+        HolocronAdditionsService additions
     )
     {
         _jobService = jobService;
@@ -56,6 +59,7 @@ public class HolocronController : ControllerBase
         _logger = logger;
         _settings = settings;
         _db = mongoClient.GetDatabase(settings.Value.DatabaseName);
+        _additions = additions;
     }
 
     IMongoCollection<HolocronEvent> Events => _db.GetCollection<HolocronEvent>(Collections.KgEvents);
@@ -306,6 +310,20 @@ public class HolocronController : ControllerBase
         // Mixed sort by timestamp so node + edge enrichments interleave correctly.
         return Ok(rows.OrderByDescending(r => r.AppliedAt).ToList());
     }
+
+    /// <summary>
+    /// What the Holocron's article-derived enrichments add on top of the infobox-derived graph: distinct
+    /// new edges and attributes, each with an explicit baseline and percentage. Read-only, cached for minutes.
+    /// <paramref name="continuity"/> narrows to Canon or Legends and <paramref name="realm"/> (alias <c>universe</c>) to Star Wars or Real;
+    /// anything else means both. Every figure in the response uses the same scope.
+    /// </summary>
+    [HttpGet("additions")]
+    public async Task<ActionResult<HolocronAdditionsSummary>> GetAdditions(
+        [FromQuery] string? continuity = null,
+        [FromQuery] string? realm = null,
+        [FromQuery] string? universe = null,
+        CancellationToken ct = default
+    ) => Ok(await _additions.GetAsync(continuity, realm ?? universe, ct));
 
     // ── Public: paginated audit log ───────────────────────────────────────
 

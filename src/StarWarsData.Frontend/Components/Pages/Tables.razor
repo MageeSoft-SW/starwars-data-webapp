@@ -43,11 +43,12 @@ else
                  Dense="true"
                  Bordered="true"
                  Striped="true"
-                 Hideable="true"
+                 Hideable="false"
                  ColumnResizeMode="ResizeMode.Column">
         <ToolBarContent>
             <MudText Typo="Typo.h6">@FormatCategoryName(_category)</MudText>
             <MudSpacer />
+            <ColumnCogMenu TableId="@_category" Label="@FormatCategoryName(_category)" Columns="@ColumnNames" HiddenChanged="@OnHiddenColumnsChanged" />
             <MudTextField @bind-Value="_searchText"
                           Placeholder="Search all data..."
                           Adornment="Adornment.Start"
@@ -61,12 +62,12 @@ else
                           Style="max-width:300px" />
         </ToolBarContent>
         <Columns>
-            <TemplateColumn T="Infobox" Title="Page" Sortable="true" SortBy="@(x => x.PageTitle)">
+            <TemplateColumn T="Infobox" Title="Page" Hidden="@_hiddenColumns.Contains("Page")" Sortable="true" SortBy="@(x => x.PageTitle)">
                 <CellTemplate>
                     <MudLink Href="@context.Item.WikiUrl">@context.Item.PageTitle</MudLink>
                 </CellTemplate>
             </TemplateColumn>
-            <TemplateColumn T="Infobox" Title="Image" Sortable="false" Filterable="false">
+            <TemplateColumn T="Infobox" Title="Image" Hidden="@_hiddenColumns.Contains("Image")" Sortable="false" Filterable="false">
                 <CellTemplate>
                     @if (!string.IsNullOrEmpty(context.Item.ImageUrl))
                     {
@@ -77,7 +78,7 @@ else
             @foreach (var header in _dynamicHeaders)
             {
                 var label = header;
-                <TemplateColumn T="Infobox" Title="@label" Sortable="true"
+                <TemplateColumn T="Infobox" Title="@label" Hidden="@_hiddenColumns.Contains(label)" Sortable="true"
                                 SortBy="@(x => x.Data.FirstOrDefault(d => d.Label == label)?.Values.FirstOrDefault() ?? "")">
                     <CellTemplate>
                         @{ var data = context.Item.Data.FirstOrDefault(d => d.Label == label); }
@@ -116,6 +117,14 @@ else
 
     private MudDataGrid<Infobox>? _grid;
     private string[] _dynamicHeaders = [];
+    private IReadOnlySet<string> _hiddenColumns = new HashSet<string>();
+
+    private IReadOnlyList<string> ColumnNames => ["Page", "Image", .. _dynamicHeaders];
+
+    private void OnHiddenColumnsChanged(IReadOnlySet<string> hidden)
+    {
+        _hiddenColumns = new HashSet<string>(hidden);
+    }
 
     private HttpClient Http => HttpClientFactory.CreateClient("StarWarsData");
 

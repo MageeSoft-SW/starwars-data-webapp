@@ -1283,6 +1283,15 @@
 
     [Parameter] public int? PageId { get; set; }
 
+    // /galaxy-map?mode=timeline&year=-382&req=ab12 — opened by the SP-4 sp4_open_galaxy_timeline tool.
+    // `req` is a per-call id: asking for the same year again after moving the timeline by hand is the
+    // same path and year, so without it the page could not tell a fresh request from a re-render.
+    [Parameter, SupplyParameterFromQuery(Name = "mode")] public string? ModeQuery { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "year")] public int? YearQuery { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "req")] public string? RequestQuery { get; set; }
+    TimelineLink? _appliedTimelineLink;
+    int? _pendingTimelineYear;
+
     // Tracks the last deep-link we successfully applied so OnParametersSetAsync
     // doesn't replay it on every parent re-render. Reset on dispose.
     int? _appliedDeepLinkId;
@@ -1461,10 +1470,15 @@
         var setYear = Microsoft.Extensions.AI.AIFunctionFactory.Create(
             async (int year) =>
             {
+                if (_overview is null)
+                    return "Timeline overview hasn't loaded yet.";
+                var resolution = GalaxyTimelineNavigation.Resolve(year, FilteredYears, _overview.MinYear, _overview.MaxYear);
+                if (!resolution.Selected)
+                    return resolution.Message;
                 if (_mode != "timeline")
                     await OnModeChanged("timeline");
-                await JumpToYear(year);
-                return $"Jumped the timeline to year {_year} (closest available to {year}).";
+                await JumpToYear(resolution.Year!.Value);
+                return resolution.Message;
             },
             name: "galaxy_map_set_year",
             description: "Jump the Timeline mode to a specific galactic year (BBY = negative, ABY = positive). "
@@ -1540,11 +1554,51 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (GalaxyTimelineNavigation.TryParseLink(ModeQuery, YearQuery, RequestQuery) is { } link && link != _appliedTimelineLink)
+        {
+            _appliedTimelineLink = link;
+            _pendingTimelineYear = link.Year;
+            await TryApplyPendingTimelineAsync();
+        }
+
         if (PageId is int id && id != _appliedDeepLinkId)
         {
             _pendingDeepLinkId = id;
             await TryApplyDeepLinkAsync();
         }
+    }
+
+    // Selects the year a deep link or the sp4_open_galaxy_timeline tool asked for. Waits (returns)
+    // until the overview is loaded and the map module is ready; both OnParametersSetAsync and the
+    // end of D3 init call it, and _pendingTimelineYear makes it run once.
+    async Task TryApplyPendingTimelineAsync()
+    {
+        if (_pendingTimelineYear is not int requested) return;
+        if (_overview is null)
+        {
+            if (_loading) return;
+            _pendingTimelineYear = null;
+            Snackbar.Add("The timeline data isn't available right now, so the requested year couldn't be selected.", Severity.Warning);
+            return;
+        }
+        if (!_d3Initialized || _module is null) return;
+
+        _pendingTimelineYear = null;
+        var result = GalaxyTimelineNavigation.Resolve(requested, FilteredYears, _overview.MinYear, _overview.MaxYear);
+        var plan = GalaxyTimelineNavigation.PlanApply(result, alreadyTimeline: _mode == "timeline");
+        if (plan.Year is int year)
+        {
+            _year = year;
+            _yearIndex = FilteredYears.IndexOf(year);
+        }
+
+        // An out-of-range year selects nothing: no mode switch, no default year loaded in its place.
+        if (plan.SwitchToTimeline)
+            await OnModeChanged("timeline");
+        else if (plan.ReloadYear)
+            await LoadYear();
+
+        Snackbar.Add(result.Message, result.Outcome == TimelineYearOutcome.Exact ? Severity.Success : Severity.Warning);
     }
 
     // Drives the JS module to the entity referenced by /galaxy-map/{pageId}.
@@ -1692,6 +1746,8 @@
                 // queued the id but couldn't drill until JS was ready. Replay now.
                 if (_pendingDeepLinkId is not null)
                     _ = TryApplyDeepLinkAsync();
+                if (_pendingTimelineYear is not null)
+                    _ = TryApplyPendingTimelineAsync();
             }
             catch (ObjectDisposedException ex) { initException = ex; }
             catch (JSDisconnectedException ex) { initException = ex; }
