@@ -47,6 +47,12 @@
             using var http = Clients.CreateClient("StarWarsData");
             const string path = "api/chat/submissions";
             using var response = erase ? await http.DeleteAsync(path) : await http.GetAsync(path);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                _status = "No ownership proof is available. Use the original browser profile for guest messages or sign in for account messages.";
+                _failed = true;
+                return;
+            }
             response.EnsureSuccessStatusCode();
             if (!erase)
             {

@@ -10,9 +10,11 @@ public static class ChatSubmission
     public const string SubmissionHeader = "X-Chat-Submission";
 
     // A fresh client per submit. Automatic page-tool continuations reuse the same headers.
-    public static void Mark(HttpClient client, int promptLength)
+    public static void Mark(HttpClient client, int promptLength, bool auditEnabled)
     {
-        client.DefaultRequestHeaders.Add(SubmissionHeader, Guid.NewGuid().ToString("N"));
+        // Preserve the prompt boundary for metadata parsing even when the notice is off.
+        if (auditEnabled)
+            client.DefaultRequestHeaders.Add(SubmissionHeader, Guid.NewGuid().ToString("N"));
         client.DefaultRequestHeaders.Add(LengthHeader, promptLength.ToString(CultureInfo.InvariantCulture));
     }
 

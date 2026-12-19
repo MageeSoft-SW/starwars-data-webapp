@@ -2,6 +2,7 @@
 @page "/ask/{SessionId:guid}"
 @using AGUI.Client
 @using Microsoft.Extensions.AI
+@inject SubmissionNoticeSettings Audit
 @inject IHttpClientFactory HttpClientFactory
 @inject ChatHistoryService ChatHistory
 @inject NavigationManager Navigation
@@ -863,7 +864,7 @@
             var updates = new List<ChatResponseUpdate>();
 
             using var http = Http;
-            ChatSubmission.Mark(http, userPrompt.Length);
+            ChatSubmission.Mark(http, userPrompt.Length, Audit.Enabled);
             using var chat = new AGUIChatClient(new AGUIChatClientOptions(http, "kernel/stream"));
             await foreach (var update in chat.GetStreamingResponseAsync(_chatMessages, options: null, cts.Token))
             {

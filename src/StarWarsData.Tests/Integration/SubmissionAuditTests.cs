@@ -97,11 +97,29 @@ public class SubmissionAuditTests
     }
 
     [TestMethod]
+    public async Task Default_AllowsLegacyAndMarkedChatWithoutRecording()
+    {
+        var settings = new SettingsOptions { DatabaseName = "test-chat-default" };
+        Assert.IsFalse(settings.SubmissionAuditEnabled);
+        await using var host = await StartAsync(settings);
+        foreach (var route in new[] { "/kernel/stream", "/copilot/stream" })
+        {
+            using var legacy = Client(host);
+            (await legacy.PostAsJsonAsync(route, Body(Prompt))).EnsureSuccessStatusCode();
+            using var marked = Client(host, Guest);
+            ChatSubmission.Mark(marked, Prompt.Length, auditEnabled: true);
+            (await marked.PostAsJsonAsync(route, Body(Prompt))).EnsureSuccessStatusCode();
+            Assert.IsEmpty(await Export(marked));
+        }
+    }
+
+    [TestMethod]
     public async Task BothSurfaces_StoreOnlyProtectedNewText_EvenOnDisconnect_AndEnforceOwnership()
     {
         var settings = new SettingsOptions
         {
             DatabaseName = "test-chat-audit",
+            SubmissionAuditEnabled = true,
             SubmissionRetentionDays = 2,
             CopilotTracesEnabled = false,
         };
@@ -114,7 +132,7 @@ public class SubmissionAuditTests
             http.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.99");
             http.DefaultRequestHeaders.Add("X-Test-Disconnect", "true");
             var text = Prompt + user;
-            ChatSubmission.Mark(http, text.Length);
+            ChatSubmission.Mark(http, text.Length, auditEnabled: true);
             var path = $"/{route}/stream";
             using var response = await http.PostAsJsonAsync(path, Body(text));
             Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
@@ -122,7 +140,7 @@ public class SubmissionAuditTests
             (await http.PostAsJsonAsync(path, Body(text))).EnsureSuccessStatusCode();
             // A different request id must not turn a tool continuation into a new submission.
             using var followup = Client(host, Guest, user);
-            ChatSubmission.Mark(followup, text.Length);
+            ChatSubmission.Mark(followup, text.Length, auditEnabled: true);
             (await followup.PostAsJsonAsync(path, Body(text, true))).EnsureSuccessStatusCode();
         }
 
@@ -172,12 +190,12 @@ public class SubmissionAuditTests
     [TestMethod]
     public async Task ConflictingTtlIndex_BlocksTheTurnWithoutAnUnboundedWrite()
     {
-        var settings = new SettingsOptions { DatabaseName = "test-chat-invalid-index" };
+        var settings = new SettingsOptions { SubmissionAuditEnabled = true, DatabaseName = "test-chat-invalid-index" };
         var rows = MongoContainerFixture.GetDatabase(settings.DatabaseName).GetCollection<BsonDocument>(Collections.ChatSubmissions);
         await rows.Indexes.CreateOneAsync(new CreateIndexModel<BsonDocument>(Builders<BsonDocument>.IndexKeys.Ascending("expiresAt"), new CreateIndexOptions { Name = "expiresAt_ttl" }));
         await using var host = await StartAsync(settings);
         using var guest = Client(host, Guest);
-        ChatSubmission.Mark(guest, Prompt.Length);
+        ChatSubmission.Mark(guest, Prompt.Length, auditEnabled: true);
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, (await guest.PostAsJsonAsync("/kernel/stream", Body(Prompt))).StatusCode);
         Assert.AreEqual(0L, await rows.CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty));
     }
@@ -185,16 +203,19 @@ public class SubmissionAuditTests
     [TestMethod]
     public async Task RejectsMissingProofAndAmbiguousInput_AndCannotUsePublicHeaders()
     {
-        await using var host = await StartAsync(new SettingsOptions { DatabaseName = "test-chat-rejection" });
+        await using var host = await StartAsync(new SettingsOptions { SubmissionAuditEnabled = true, DatabaseName = "test-chat-rejection" });
         using var missing = Client(host, "malformed");
         Assert.AreEqual(HttpStatusCode.Unauthorized, (await missing.GetAsync(Endpoint)).StatusCode);
         Assert.AreEqual(HttpStatusCode.Unauthorized, (await missing.DeleteAsync(Endpoint)).StatusCode);
-        ChatSubmission.Mark(missing, Prompt.Length);
+        ChatSubmission.Mark(missing, Prompt.Length, auditEnabled: true);
         Assert.AreEqual(HttpStatusCode.BadRequest, (await missing.PostAsJsonAsync("/copilot/stream", Body(Prompt))).StatusCode);
 
         using var guest = Client(host, Guest);
         Assert.AreEqual(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/kernel/stream", Body(Prompt))).StatusCode);
-        ChatSubmission.Mark(guest, Prompt.Length);
+        using var withoutNotice = Client(host, user: User);
+        ChatSubmission.Mark(withoutNotice, Prompt.Length, auditEnabled: false);
+        Assert.AreEqual(HttpStatusCode.BadRequest, (await withoutNotice.PostAsJsonAsync("/kernel/stream", Body(Prompt))).StatusCode);
+        ChatSubmission.Mark(guest, Prompt.Length, auditEnabled: true);
         Assert.AreEqual(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/kernel/stream", new { draft = Prompt })).StatusCode);
         Assert.IsEmpty(await Export(guest));
         guest.DefaultRequestHeaders.Remove(InternalCallerMiddleware.TokenHeader);

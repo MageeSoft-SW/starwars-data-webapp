@@ -313,7 +313,7 @@ public class SettingsOptions
     public int CopilotTraceRetentionDays { get; set; } = 90;
 
     /// <summary>Independent of answer-quality telemetry. Disable writes without disabling export or erasure.</summary>
-    public bool SubmissionAuditEnabled { get; set; } = true;
+    public bool SubmissionAuditEnabled { get; set; }
 
     /// <summary>New submissions expire after 1–30 days. Values outside that range fail startup.</summary>
     public int SubmissionRetentionDays { get; set; } = 30;

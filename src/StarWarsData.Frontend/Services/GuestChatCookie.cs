@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 
 namespace StarWarsData.Frontend.Services;
 
+public sealed record SubmissionNoticeSettings(bool Enabled);
+
 /// <summary>Ownership of guest submissions follows this browser, never its IP, account or chat history.</summary>
 public static class GuestChatCookie
 {

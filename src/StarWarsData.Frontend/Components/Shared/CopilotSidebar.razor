@@ -5,6 +5,7 @@
 @using AGUI.Client
 @using Microsoft.Extensions.AI
 @using StarWarsData.Frontend.Services
+@inject SubmissionNoticeSettings Audit
 @inject IHttpClientFactory HttpClientFactory
 @inject GlobalFilterService GlobalFilterService
 @inject LayoutService Layout
@@ -555,7 +556,7 @@
 
             // Keep this submission's headers across all AG-UI page-tool continuations.
             using var http = HttpClientFactory.CreateClient("StarWarsData");
-            ChatSubmission.Mark(http, userPrompt.Length);
+            ChatSubmission.Mark(http, userPrompt.Length, Audit.Enabled);
             using var chat = new AGUIChatClient(new AGUIChatClientOptions(http, "copilot/stream"))
                 .AsBuilder().UseFunctionInvocation(LoggerFactory).Build();
             await foreach (var update in chat.GetStreamingResponseAsync(_chatMessages, options, cts.Token))

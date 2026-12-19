@@ -1,4 +1,5 @@
 @page "/privacy"
+@inject SubmissionNoticeSettings Audit
 
 <PageTitle>Privacy Policy — Star Wars Data</PageTitle>
 <HeadContent>
@@ -33,8 +34,15 @@
 
         <MudText Typo="Typo.subtitle1" Style="font-weight: 600;">Everyone who uses Ask or SP-4, including free and guest users</MudText>
         <MudText Typo="Typo.body2">
-            We keep an encrypted copy of each accepted message in MongoDB for up to 30 days to investigate abuse,
-            even if the answer is interrupted. The audit includes the text you send, the chat surface, timestamps
+            @if (Audit.Enabled)
+            {
+                <span>We keep an encrypted copy of each accepted message in MongoDB for up to 30 days to investigate abuse, even if the answer is interrupted.</span>
+            }
+            else
+            {
+                <span>Message auditing is off. We make no new audit copies. You can still export or erase earlier copies below.</span>
+            }
+            Each audit copy contains the text you send, the chat surface, timestamps
             and a pseudonymous account or browser identifier. Access is restricted to you and authorised service operators.
             We exclude drafts, replies, page context, tool results, IP addresses and account credentials.
             Do not type secrets or personal information into a message.
@@ -42,7 +50,7 @@
         <MudText Typo="Typo.body2">
             Separate answer-quality records contain metadata such as tool names, counts, page identifiers and timing,
             without your question or account ID. Guest Ask history is also saved locally in this browser.
-            Clearing history or deleting a conversation does not erase the audit copy.
+            Clearing history or deleting a conversation does not erase any audit copies.
         </MudText>
         <SubmissionControls />
 
@@ -183,8 +191,8 @@
                 </tr>
                 <tr>
                     <td><code>__Host-sw-chat</code> (guest cookie)</td>
-                    <td>Essential for guest chat</td>
-                    <td>Random proof of browser ownership, refreshed for 31 days on guest visits. Losing it prevents recovery of guest messages. They still expire automatically.</td>
+                    <td>Access to guest audit copies</td>
+                    <td>Random proof of browser ownership, set or refreshed for 31 days on guest visits only while auditing is on. Losing it prevents recovery of guest messages. They still expire automatically.</td>
                 </tr>
                 <tr>
                     <td>Antiforgery cookie</td>

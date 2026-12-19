@@ -1,6 +1,5 @@
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
@@ -28,9 +27,12 @@ builder.Services.AddMemoryCache();
 builder.AddMongoDBClient(connectionName: "mongodb");
 builder.AddStarWarsDataCore();
 
-var protection = builder.Services.AddDataProtection();
-if (builder.Configuration["DataProtection:KeyDirectory"] is { Length: > 0 } directory)
-    protection.PersistKeysToFileSystem(new DirectoryInfo(directory));
+SubmissionKeys.Configure(
+    builder.Services,
+    builder.Environment.IsProduction(),
+    builder.Configuration.GetValue<bool>("Settings:SubmissionAuditEnabled"),
+    builder.Configuration["DataProtection:KeyDirectory"]
+);
 
 builder.Services.AddOptions<SettingsOptions>().Validate(o => o.SubmissionRetentionDays is >= 1 and <= 30, "SubmissionRetentionDays must be between 1 and 30.").ValidateOnStart();
 

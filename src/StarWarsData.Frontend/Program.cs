@@ -12,6 +12,8 @@ using StarWarsData.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+var audit = new SubmissionNoticeSettings(builder.Configuration.GetValue<bool>("Settings:SubmissionAuditEnabled"));
+builder.Services.AddSingleton(audit);
 
 // Blazor Interactive Server runs all UI over a SignalR circuit. The default
 // MaximumReceiveMessageSize is 32 KB — any JSInterop call that pushes a larger
@@ -160,7 +162,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthorization();
-app.Use(GuestChatCookie.IssueAsync);
+if (audit.Enabled)
+    app.Use(GuestChatCookie.IssueAsync);
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
