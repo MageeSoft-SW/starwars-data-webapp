@@ -33,6 +33,8 @@
     <Compile Include="..\StarWarsData.Frontend\Services\PageContextService.cs" Link="Linked\Frontend\PageContextService.cs" />
     <!-- sessionStorage filter load/parse (issue #56). -->
     <Compile Include="..\StarWarsData.Frontend\Services\GlobalFilterService.cs" Link="Linked\Frontend\GlobalFilterService.cs" />
+    <!-- Per-table hidden-column memory (issue #84). -->
+    <Compile Include="..\StarWarsData.Frontend\Services\TableColumnPreferences.cs" Link="Linked\Frontend\TableColumnPreferences.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Golden eval set (spec 046 FR-7): versioned data, loaded from the output directory. -->

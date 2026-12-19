@@ -1,0 +1,79 @@
+@inject TableColumnPreferences Preferences
+
+@* Accessible column chooser for a data table. The trigger is a labelled icon button (aria-label +
+   aria-haspopup via MudMenu); every column is a real checkbox so it works from the keyboard and with
+   screen readers; the menu stays open while toggling. Hidden columns are remembered per table in
+   sessionStorage (TableColumnPreferences); "Reset to defaults" shows every column again. *@
+<MudMenu Icon="@Icons.Material.Filled.Settings" AriaLabel="@($"Choose visible columns for {Label}")" title="Columns"
+         Size="Size.Small" Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" MaxHeight="420">
+    <MudText Typo="Typo.overline" Class="px-4">Columns</MudText>
+    @foreach (var column in Columns)
+    {
+        var key = column;
+        <MudMenuItem AutoClose="false">
+            <MudCheckBox T="bool" Value="@(!_hidden.Contains(key))" ValueChanged="@(v => ToggleAsync(key, v))"
+                         Label="@key" Size="Size.Small" Dense="true" UncheckedColor="Color.Default" />
+        </MudMenuItem>
+    }
+    <MudDivider />
+    <MudMenuItem OnClick="ResetAsync" Disabled="@(_hidden.Count == 0)">Reset to defaults</MudMenuItem>
+</MudMenu>
+
+@code {
+    /// <summary>Stable id of the table (e.g. the category) the preference is stored under.</summary>
+    [Parameter, EditorRequired] public string TableId { get; set; } = null!;
+    [Parameter] public string Label { get; set; } = "this table";
+    [Parameter, EditorRequired] public IReadOnlyList<string> Columns { get; set; } = [];
+
+    /// <summary>Fires after the hidden set changes (and once after the stored value loads).</summary>
+    [Parameter] public EventCallback<IReadOnlySet<string>> HiddenChanged { get; set; }
+
+    HashSet<string> _hidden = [];
+    string? _paramsFor;
+    string? _storedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_paramsFor == TableId)
+            return;
+        _paramsFor = TableId;
+        _hidden = [];
+        _storedFor = null;
+        await HiddenChanged.InvokeAsync(_hidden);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // sessionStorage is only reachable once the circuit is interactive; reload when the table changes.
+        if (_storedFor == TableId)
+            return;
+        _storedFor = TableId;
+        var stored = await Preferences.LoadHiddenAsync(TableId);
+        if (stored.Count == 0)
+            return;
+        _hidden = stored;
+        await HiddenChanged.InvokeAsync(_hidden);
+        StateHasChanged();
+    }
+
+    async Task ToggleAsync(string column, bool visible)
+    {
+        if (visible)
+            _hidden.Remove(column);
+        else
+            _hidden.Add(column);
+        await PersistAsync();
+    }
+
+    async Task ResetAsync()
+    {
+        _hidden.Clear();
+        await PersistAsync();
+    }
+
+    async Task PersistAsync()
+    {
+        await Preferences.SaveHiddenAsync(TableId, _hidden);
+        await HiddenChanged.InvokeAsync(_hidden);
+    }
+}

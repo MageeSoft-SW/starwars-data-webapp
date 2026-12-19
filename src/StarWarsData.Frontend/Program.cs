@@ -69,6 +69,7 @@ builder
     .AddScoped<EndpointService>()
     .AddScoped<NavigationService>()
     .AddScoped<GlobalFilterService>()
+    .AddScoped<TableColumnPreferences>()
     .AddScoped<ChatHistoryService>()
     .AddScoped<LayoutService>()
     .AddScoped<PageContextService>()
