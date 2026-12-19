@@ -58,7 +58,19 @@ public sealed class SubmissionAudit(IMongoClient mongo, IOptions<SettingsOptions
         var owner = Owner();
         var now = DateTime.UtcNow;
         var rows = await _rows.Find(r => r.Owner == owner && r.ExpiresAt > now).SortBy(r => r.CreatedAt).ToListAsync(ct);
-        return rows.Select(r => new ExportItem(r.Surface, r.CreatedAt, r.ExpiresAt, Protector(r).Unprotect(r.Ciphertext))).ToArray();
+        return rows.Select(r => new ExportItem(r.Surface, r.CreatedAt, r.ExpiresAt, ExportText(r))).ToArray();
+    }
+
+    string ExportText(Entry row)
+    {
+        try
+        {
+            return Protector(row).Unprotect(row.Ciphertext);
+        }
+        catch (CryptographicException)
+        {
+            return "[Submission text unreadable]";
+        }
     }
 
     public Task DeleteAsync(CancellationToken ct)

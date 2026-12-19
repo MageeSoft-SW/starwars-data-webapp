@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
@@ -13,6 +14,7 @@ using MongoDB.Driver;
 using StarWarsData.ApiService.Features.Chat;
 using StarWarsData.ApiService.Features.InternalAuth;
 using StarWarsData.Models;
+using StarWarsData.Services;
 using StarWarsData.Services.AI.RequestContext;
 using StarWarsData.Tests.Infrastructure;
 
@@ -45,6 +47,16 @@ public class SubmissionAuditTests
         builder.Services.AddScoped<IInternalCaller, InternalCaller>();
         builder.Services.AddSingleton<SubmissionRetention>();
         builder.Services.AddScoped<SubmissionAudit>();
+        builder.Services.AddSingleton<UserSettingsService>();
+        builder.Services.AddSingleton<ChatSessionService>();
+        builder.Services.AddHttpClient<KeycloakAdminService>();
+        builder.Services.AddSingleton(sp => new ByokChatClient(
+            null!,
+            sp.GetRequiredService<IHttpContextAccessor>(),
+            sp.GetRequiredService<UserSettingsService>(),
+            _ => throw new InvalidOperationException(),
+            sp.GetRequiredService<ILogger<ByokChatClient>>()
+        ));
         builder.Services.AddScoped<CurrentRequestContext>();
         var app = builder.Build();
         app.UseMiddleware<InternalCallerMiddleware>();
@@ -185,6 +197,36 @@ public class SubmissionAuditTests
         Assert.AreEqual(0L, await rows.CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty));
         (await guest.PostAsJsonAsync("/kernel/stream", Body(Prompt))).EnsureSuccessStatusCode();
         Assert.IsEmpty(await Export(guest));
+    }
+
+    [TestMethod]
+    public async Task UnreadableSubmission_PreservesOtherSubmissionsAndProfileData_AndCanBeErased()
+    {
+        var settings = new SettingsOptions { DatabaseName = "test-chat-unreadable" };
+        await using var host = await StartAsync(settings);
+        var rows = MongoContainerFixture.GetDatabase(settings.DatabaseName).GetCollection<BsonDocument>(Collections.ChatSubmissions);
+        await host.Services.GetRequiredService<ChatSessionService>().SaveSessionAsync(User, new() { Title = "Saved session" });
+        foreach (var (route, text) in new[] { ("kernel", "First"), ("copilot", "Damaged"), ("kernel", "Last") })
+        {
+            using var client = Client(host, user: User);
+            ChatSubmission.Mark(client, text.Length);
+            (await client.PostAsJsonAsync($"/{route}/stream", Body(text))).EnsureSuccessStatusCode();
+        }
+
+        const string unreadable = "synthetic-invalid-ciphertext";
+        await rows.UpdateOneAsync(new BsonDocument("surface", "copilot"), Builders<BsonDocument>.Update.Set("ciphertext", unreadable));
+        using var account = Client(host, user: User);
+        var items = await Export(account);
+        CollectionAssert.AreEquivalent(new[] { "First", "Last", "[Submission text unreadable]" }, items.Select(i => i.Text).ToArray());
+        Assert.AreEqual("[Submission text unreadable]", items.Single(i => i.Surface == "copilot").Text);
+
+        var profile = await account.GetFromJsonAsync<JsonElement>("/api/user/settings/export");
+        Assert.DoesNotContain(unreadable, profile.GetRawText());
+        Assert.AreEqual("Saved session", profile.GetProperty("chatSessions")[0].GetProperty("title").GetString());
+        CollectionAssert.AreEquivalent(items, profile.GetProperty("submissions").Deserialize<SubmissionAudit.ExportItem[]>(JsonSerializerOptions.Web)!);
+
+        (await account.DeleteAsync(Endpoint)).EnsureSuccessStatusCode();
+        Assert.AreEqual(0L, await rows.CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty));
     }
 
     [TestMethod]
