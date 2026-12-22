@@ -28,14 +28,15 @@ public static class AgentToolCatalog
 
     /// <summary>
     /// The Ask agent's server-side tool surface (spec 046 FR-5, ADR-013): 6 knowledge-graph
-    /// retrieval tools, 4 aggregation/discovery tools, keyword search, 2 raw-page fallback
-    /// tools and the 10 render tools — 23 in total (was 51). MongoDB MCP tools are added
+    /// retrieval tools, 4 aggregation/discovery tools, keyword search, character timeline lookup,
+    /// 2 raw-page fallback tools and 10 render tools. MongoDB MCP tools are added
     /// separately by the caller (<see cref="AddMcpReadTools"/>, owned by the data-safety track).
     /// Data tools come first; fallback and render tools last.
     /// </summary>
     public static List<AITool> BuildAskTools(
         GraphRAGToolkit graphRAG,
         KGAnalyticsToolkit kgAnalytics,
+        CharacterTimelineToolkit characterTimelines,
         DataExplorerToolkit dataExplorer,
         ComponentToolkit components,
         StarWarsWikiSearchProvider wikiSearchProvider,
@@ -44,6 +45,7 @@ public static class AgentToolCatalog
     )
     {
         var tools = BuildCopilotTools(graphRAG, kgAnalytics, wikiSearchProvider, serializerOptions, filterContext);
+        tools.Add(characterTimelines.AsAIFunction(serializerOptions));
         tools.AddRange(dataExplorer.AsAIFunctions(serializerOptions));
         tools.AddRange(components.AsAIFunctions(serializerOptions));
         return tools;

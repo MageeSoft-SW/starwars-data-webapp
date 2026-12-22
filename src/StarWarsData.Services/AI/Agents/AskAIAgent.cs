@@ -11,7 +11,9 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using OpenAI;
 using StarWarsData.Models;
+using StarWarsData.Models.Entities;
 using StarWarsData.Services.AI;
+using StarWarsData.Services.AI.Agents.CharacterTimelines;
 using StarWarsData.Services.AI.Guardrails;
 using StarWarsData.Services.AI.RequestContext;
 using StarWarsData.Services.KnowledgeGraph.Ontology;
@@ -41,6 +43,7 @@ public sealed class AskAIAgent(
     OpenAiStatusService aiStatus,
     ILoggerFactory loggerFactory,
     IHttpContextAccessor httpContextAccessor,
+    IServiceScopeFactory scopeFactory,
     [FromKeyedServices("mongodb-mcp")] McpClient? mcpClient = null,
     KgOntologyProvider? ontologyProvider = null
 )
@@ -74,9 +77,10 @@ public sealed class AskAIAgent(
 
         var kgAnalytics = new KGAnalyticsToolkit(kgService, mongoClient, settings.DatabaseName, filterContext, includeTimelineCategories: true);
 
-        // Spec 046 FR-5: the consolidated 23-tool surface (was 51) is assembled in one place,
+        // Spec 046 FR-5: the Ask tool surface is assembled in one place,
         // AgentToolCatalog.BuildAskTools, so the unit tests measure exactly what ships.
-        var tools = AgentToolCatalog.BuildAskTools(graphRAG, kgAnalytics, dataExplorer, componentToolkit, wikiSearchProvider, serializerOptions, filterContext);
+        var characterTimelines = new CharacterTimelineToolkit(ReadTimelineAsync, filterContext);
+        var tools = AgentToolCatalog.BuildAskTools(graphRAG, kgAnalytics, characterTimelines, dataExplorer, componentToolkit, wikiSearchProvider, serializerOptions, filterContext);
         // Spec 046 FR-2: off unless Settings.AgentMongoReadToolsEnabled, and then only through the
         // collection-allowlist guard (database injected server-side). See ADR-014.
         AgentToolCatalog.AddMcpReadTools(tools, mcpClient, settings, loggerFactory.CreateLogger("AgentMongoReadTools"));
@@ -160,6 +164,12 @@ public sealed class AskAIAgent(
             .UseToolCallBudget(softWarnAt: 10, hardLimit: 15, logger: budgetLogger, iterationLimit: MaxToolLoopIterations)
             .UseStarWarsTopicGuardrail(classifierClient, aiStatus, guardrailLogger)
             .Build();
+    }
+
+    async Task<CharacterTimeline?> ReadTimelineAsync(int pageId, CancellationToken ct)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<CharacterTimelineService>().GetTimelineAsync(pageId, ct);
     }
 
     /// <summary>
