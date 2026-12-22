@@ -44,6 +44,7 @@ public partial class AgentToolCatalogTests
 
     static readonly string[] AskOnlyTools =
     [
+        ToolNames.CharacterTimelines.GetCharacterTimeline,
         ToolNames.DataExplorer.SearchPages,
         ToolNames.DataExplorer.GetPage,
         ToolNames.Component.RenderTable,
@@ -113,6 +114,7 @@ public partial class AgentToolCatalogTests
         var ask = AgentToolCatalog.BuildAskTools(
             graph,
             new KGAnalyticsToolkit(kg, Mongo, "unit", includeTimelineCategories: true),
+            new CharacterTimelineToolkit((_, _) => throw new NotSupportedException()),
             new DataExplorerToolkit(Mongo, Settings),
             new ComponentToolkit(),
             wiki,
@@ -170,11 +172,11 @@ public partial class AgentToolCatalogTests
     }
 
     [TestMethod]
-    public void Ask_HasTheSharedDataTools_PlusFallbackAndRenderTools()
+    public void Ask_HasTheSharedDataTools_PlusTimelineFallbackAndRenderTools()
     {
         var (ask, _) = BuildCatalogs();
         CollectionAssert.AreEquivalent(SharedDataTools.Concat(AskOnlyTools).ToList(), ask.Select(t => t.Name).ToList());
-        Assert.AreEqual(23, ask.Count, "was 51 before the spec-046 consolidation");
+        Assert.AreEqual(24, ask.Count, "was 51 before the spec-046 consolidation");
         Assert.AreEqual(ask.Count, ask.Select(t => t.Name).Distinct().Count(), "tool names are unique");
     }
 

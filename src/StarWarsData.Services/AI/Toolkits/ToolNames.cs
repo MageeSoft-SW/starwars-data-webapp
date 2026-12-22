@@ -52,6 +52,11 @@ public static class ToolNames
         public const string GetPage = "get_page";
     }
 
+    public static class CharacterTimelines
+    {
+        public const string GetCharacterTimeline = "get_character_timeline";
+    }
+
     /// <summary>
     /// <see cref="KGAnalyticsToolkit"/> — aggregation and discovery over the KG, shared by Ask
     /// and Copilot. <see cref="CountEntities"/> covers every former count_*/group_* tool;

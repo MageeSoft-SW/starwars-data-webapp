@@ -38,8 +38,10 @@ public class CharacterTimeline
     public List<SourcePage> Sources { get; set; } = [];
 
     // Number against the complete source list so event filters never change a reference.
-    public int CitationNumber(CharacterEvent evt) =>
-        string.IsNullOrWhiteSpace(evt.Evidence) ? 0 : Sources.FindIndex(s => s.Title == evt.SourcePageTitle && s.WikiUrl == evt.SourceWikiUrl && s.IsArticle()) + 1;
+    public int CitationNumber(CharacterEvent evt) => string.IsNullOrWhiteSpace(evt.Evidence) ? 0 : ArticleSourceNumber(evt);
+
+    // Older timelines can identify the article used in generation even when no excerpt was stored.
+    public int ArticleSourceNumber(CharacterEvent evt) => Sources.FindIndex(s => s.Title == evt.SourcePageTitle && s.WikiUrl == evt.SourceWikiUrl && s.IsArticle()) + 1;
 
     [BsonElement("generatedAt")]
     public DateTime GeneratedAt { get; set; }

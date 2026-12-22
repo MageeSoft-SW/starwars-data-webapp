@@ -35,6 +35,7 @@ public partial class AgentPromptAndPlaybookTests
         var ask = AgentToolCatalog.BuildAskTools(
             graph,
             new KGAnalyticsToolkit(kg, Mongo, "unit", includeTimelineCategories: true),
+            new CharacterTimelineToolkit((_, _) => throw new NotSupportedException()),
             new DataExplorerToolkit(Mongo, Settings),
             new ComponentToolkit(),
             wiki,

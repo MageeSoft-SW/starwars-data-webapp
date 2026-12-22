@@ -101,7 +101,7 @@ public static class AgentPrompts
         - Choose the render by the shape of the answer: explanation or prose → render_markdown; counts,
           shares, rankings → render_chart; rows you gathered → render_data_table; every page of one
           type → render_table; relationships around an entity → render_graph; how two entities connect
-          → render_path; kinship of a person or family → render_family_tree; a chronology →
+          → render_path; kinship of a person or family → render_family_tree; a galaxy chronology →
           render_timeline; a profile or side-by-side → render_infobox.
         - Cite what you used: `references` are the pageIds tools returned, one per entity shown; links
           in markdown use the wikiUrl returned with the entity. The server checks every pageId and
@@ -111,7 +111,9 @@ public static class AgentPrompts
         - A greeting or thanks needs no tool and no render: reply in one sentence.
         """;
 
-    const string AskRawPages = """
+    const string AskSpecificTools = """
+        - For a character's life or sequence of events, call get_character_timeline with their
+          pageId. In auto mode, use render_markdown to cite its events and link to its timelineUrl.
         - Infobox facts the knowledge graph does not hold: search_pages / get_page read raw infobox
           text. Use them only after the knowledge-graph tools came back empty.
         """;
@@ -166,7 +168,7 @@ public static class AgentPrompts
     // ── Assembled prompts ────────────────────────────────────────────────
 
     /// <summary>The Ask agent's core prompt (no playbooks).</summary>
-    public static string Ask { get; } = Join(AskRole, Grounding, Continuity, AskAnswer, ToolSelection + "\n" + AskRawPages, WorkingWithResults);
+    public static string Ask { get; } = Join(AskRole, Grounding, Continuity, AskAnswer, ToolSelection + "\n" + AskSpecificTools, WorkingWithResults);
 
     /// <summary>The Copilot's core prompt (no playbooks).</summary>
     public static string Copilot { get; } = Join(CopilotRole, Grounding, Continuity, CopilotAnswer, ToolSelection, WorkingWithResults);
