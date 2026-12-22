@@ -70,6 +70,7 @@ public static class RelationshipDedup
             OtherType = string.IsNullOrEmpty(primary.OtherType) ? secondary.OtherType : primary.OtherType,
             FromYear = primary.FromYear ?? secondary.FromYear,
             ToYear = primary.ToYear ?? secondary.ToYear,
+            YearCalendar = primary.YearCalendar,
             Phase1Qualifier = primary.Phase1Qualifier ?? secondary.Phase1Qualifier,
             // A Phase 1 record exists if either twin is one.
             IsHolocronOnly = primary.IsHolocronOnly && secondary.IsHolocronOnly,

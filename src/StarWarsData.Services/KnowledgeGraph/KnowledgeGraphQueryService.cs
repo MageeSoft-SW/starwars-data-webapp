@@ -551,7 +551,7 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
         if (limit <= 0)
             limit = 50;
 
-        var nodeNameTask = _nodes.Find(n => n.PageId == pageId).Project(n => n.Name).FirstOrDefaultAsync(ct);
+        var nodeTask = _nodes.Find(n => n.PageId == pageId).Project(n => new { n.Name, Realm = (Realm?)n.Realm }).FirstOrDefaultAsync(ct);
 
         var edgeFilter = Builders<RelationshipEdge>.Filter;
         var outgoingFilter = edgeFilter.Eq(e => e.FromId, pageId);
@@ -579,13 +579,13 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
             )
             .ToListAsync(ct);
 
-        await Task.WhenAll(nodeNameTask, outgoingTask, incomingTask, enrichmentsTask);
-        var nodeName = nodeNameTask.Result ?? string.Empty;
+        await Task.WhenAll(nodeTask, outgoingTask, incomingTask, enrichmentsTask);
+        var node = nodeTask.Result;
         var outgoing = outgoingTask.Result;
         var incoming = incomingTask.Result;
         var enrichments = enrichmentsTask.Result;
 
-        if (string.IsNullOrEmpty(nodeName))
+        if (node is null || string.IsNullOrEmpty(node.Name))
             return new EntityEdgesResult { NodeId = pageId };
 
         var reverseLookup = FieldSemantics.Relationships.Values.DistinctBy(d => d.Label).ToDictionary(d => d.Label, d => d.Reverse, StringComparer.OrdinalIgnoreCase);
@@ -725,7 +725,7 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
         }
 
         // Resolve target names for any Holocron-only Adds (the enrichment doc doesn't carry them)
-        // and target types for every row in a single batched lookup.
+        // and target types and realms for every row in a single batched lookup.
         var allOtherIds = rows.Select(r => r.OtherId).Distinct().ToList();
         var nodeInfos =
             allOtherIds.Count == 0
@@ -737,25 +737,27 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
                         n.PageId,
                         n.Name,
                         n.Type,
+                        Realm = (Realm?)n.Realm,
                     })
                     .ToListAsync(ct);
-        var nameByPageId = nodeInfos.ToDictionary(x => x.PageId, x => x.Name);
-        var typeByPageId = nodeInfos.ToDictionary(x => x.PageId, x => x.Type);
+        var otherNodes = nodeInfos.ToDictionary(n => n.PageId);
 
         // Project to DTOs, attaching annotation context where present.
         var projected = rows.Select(r =>
         {
             annotationByKey.TryGetValue(r.OriginalKey, out var ann);
             enrichmentByKey.TryGetValue(r.OriginalKey, out var latest);
+            var other = otherNodes.GetValueOrDefault(r.OtherId);
             var dto = new EntityEdgeRowDto
             {
                 Label = r.Label,
                 Direction = r.Direction,
                 OtherId = r.OtherId,
-                OtherName = string.IsNullOrEmpty(r.OtherName) ? nameByPageId.GetValueOrDefault(r.OtherId, $"#{r.OtherId}") : r.OtherName,
-                OtherType = typeByPageId.GetValueOrDefault(r.OtherId, string.Empty),
+                OtherName = string.IsNullOrEmpty(r.OtherName) ? other?.Name ?? $"#{r.OtherId}" : r.OtherName,
+                OtherType = other?.Type ?? string.Empty,
                 FromYear = r.FromYear,
                 ToYear = r.ToYear,
+                YearCalendar = EdgeYearCalendar(node.Realm ?? Realm.Unknown, other?.Realm ?? Realm.Unknown),
                 Phase1Qualifier = r.Phase1Qualifier,
                 IsHolocronOnly = r.IsHolocronOnly,
                 Role = TryGetString(ann?.Value, "role"),
@@ -784,7 +786,7 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
         return new EntityEdgesResult
         {
             NodeId = pageId,
-            NodeName = nodeName,
+            NodeName = node.Name,
             Edges = sorted,
             Total = dtos.Count,
         };
@@ -834,6 +836,20 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
         if (srcVal.IsInt32)
             return (EdgeBoundsSource)srcVal.AsInt32;
         return EdgeBoundsSource.Unknown;
+    }
+
+    private static Calendar EdgeYearCalendar(Realm focalRealm, Realm otherRealm)
+    {
+        var knownRealm = focalRealm == Realm.Unknown ? otherRealm : focalRealm;
+        if (otherRealm != Realm.Unknown && otherRealm != knownRealm)
+            return Calendar.Unknown;
+
+        return knownRealm switch
+        {
+            Realm.Real => Calendar.Real,
+            Realm.Starwars => Calendar.Galactic,
+            _ => Calendar.Unknown,
+        };
     }
 
     private sealed record EdgeRowBuild(

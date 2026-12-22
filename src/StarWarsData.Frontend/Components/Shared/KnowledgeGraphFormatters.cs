@@ -1,5 +1,6 @@
 using MudBlazor;
 using StarWarsData.Models.Entities;
+using StarWarsData.Models.Queries;
 
 namespace StarWarsData.Frontend.Components.Shared;
 
@@ -28,19 +29,24 @@ public static class KnowledgeGraphFormatters
     public static string BuildGalaxyMapHref(int locationId, string? sourceType, int sourceId) =>
         SpatialEventLabels.EventFamily.Contains(sourceType ?? string.Empty) ? $"/galaxy-map/{locationId}?event={sourceId}" : $"/galaxy-map/{locationId}";
 
-    public static string FormatYearRange(int? fromYear, int? toYear)
+    public static string FormatYearRange(int? fromYear, int? toYear, Calendar calendar)
     {
-        if (!fromYear.HasValue && !toYear.HasValue)
+        if (calendar == Calendar.Unknown || (!fromYear.HasValue && !toYear.HasValue))
             return "—";
-        var f = fromYear.HasValue ? FormatYear(fromYear.Value) : "?";
-        var t = toYear.HasValue ? FormatYear(toYear.Value) : "?";
+        var f = fromYear.HasValue ? FormatYear(fromYear.Value, calendar) : "?";
+        var t = toYear.HasValue ? FormatYear(toYear.Value, calendar) : "?";
         return f == t ? f : $"{f} → {t}";
     }
 
-    public static string FormatYear(int year) =>
-        year < 0 ? $"{-year} BBY"
-        : year > 0 ? $"{year} ABY"
-        : "0 BBY/ABY";
+    public static string FormatYear(int year, Calendar calendar = Calendar.Galactic)
+    {
+        if (calendar == Calendar.Real)
+            return year < 0 ? $"{-(long)year} BCE" : $"{year} CE";
+
+        return year < 0 ? $"{-(long)year} BBY"
+            : year > 0 ? $"{year} ABY"
+            : "0 BBY/ABY";
+    }
 
     /// <summary>Render a UTC timestamp as a coarse "X ago" string for last-updated captions.</summary>
     public static string FormatRelativeTime(DateTime utc)

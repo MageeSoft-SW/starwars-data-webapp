@@ -59,6 +59,9 @@ public class EntityEdgeRowDto
     public int? FromYear { get; init; }
     public int? ToYear { get; init; }
 
+    /// <summary>Calendar used to display the bounds. Mixed-realm edges have no shared calendar.</summary>
+    public Calendar YearCalendar { get; init; } = Calendar.Unknown;
+
     /// <summary>Phase 1 edge metadata qualifier (e.g. "informal apprentice"). Carried separately from Phase 2 annotations.</summary>
     public string? Phase1Qualifier { get; init; }
 
