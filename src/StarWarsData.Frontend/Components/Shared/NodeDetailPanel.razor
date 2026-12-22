@@ -365,7 +365,7 @@
                             <MudText Typo="Typo.caption" Color="Color.Default" Style="display:block;">@edge.Phase1Qualifier</MudText>
                         }
                     </MudTd>
-                    <MudTd Style="white-space:nowrap;">@FormatYearRange(edge.FromYear, edge.ToYear)</MudTd>
+                    <MudTd Style="white-space:nowrap;">@FormatYearRange(edge.FromYear, edge.ToYear, edge.YearCalendar)</MudTd>
                     <MudTd>
                         @if (edge.IsHolocronOnly)
                         {
