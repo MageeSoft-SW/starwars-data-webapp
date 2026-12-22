@@ -52,11 +52,31 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
 
     /// <summary>
     /// Parses a continuity filter string into a <see cref="Continuity"/> value for querying.
-    /// Returns <c>null</c> for "Both" and "Unknown" since those mean "no filter" — no documents
-    /// in the KG have <c>continuity: "Both"</c>.
+    /// Returns <c>null</c> for "Both" and "Unknown" since those mean "no filter".
     /// </summary>
     private static Continuity? ParseContinuityFilter(string? continuity) =>
         continuity is not null && Enum.TryParse<Continuity>(continuity, true, out var c) && c is Continuity.Canon or Continuity.Legends ? c : null;
+
+    // Real-world and unclassified nodes often have Unknown (or no stored continuity).
+    // Both belongs to either selection. Exclude only nodes assigned to the other continuity.
+    private static Continuity? ExcludedNodeContinuity(Continuity? continuity) =>
+        continuity switch
+        {
+            Continuity.Canon => Continuity.Legends,
+            Continuity.Legends => Continuity.Canon,
+            _ => null,
+        };
+
+    private static FilterDefinition<GraphNode> NodeScopeFilter(string? continuity, string? realm)
+    {
+        var builder = Builders<GraphNode>.Filter;
+        var filter = FilterDefinition<GraphNode>.Empty;
+        if (ExcludedNodeContinuity(ParseContinuityFilter(continuity)) is { } excluded)
+            filter &= builder.Ne(n => n.Continuity, excluded);
+        if (realm is not null && Enum.TryParse<Realm>(realm, true, out var selectedRealm))
+            filter &= builder.In(n => n.Realm, [selectedRealm, Realm.Unknown]);
+        return filter;
+    }
 
     /// <summary>
     /// Filter that matches the query against the canonical <c>name</c> OR any value in the
@@ -133,18 +153,13 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
         if (pageSize > 100)
             pageSize = 100;
 
-        var filters = new List<FilterDefinition<GraphNode>>();
+        var filters = new List<FilterDefinition<GraphNode>> { NodeScopeFilter(continuity, realm) };
 
         if (!string.IsNullOrWhiteSpace(type))
             filters.Add(Builders<GraphNode>.Filter.Eq(n => n.Type, type));
         if (!string.IsNullOrWhiteSpace(q))
             filters.Add(NameOrTitleFilter(q));
-        if (ParseContinuityFilter(continuity) is { } cont)
-            filters.Add(Builders<GraphNode>.Filter.Eq(n => n.Continuity, cont));
-        if (realm is not null && Enum.TryParse<Realm>(realm, true, out var r))
-            filters.Add(Builders<GraphNode>.Filter.In(n => n.Realm, [r, Realm.Unknown]));
-
-        var filter = filters.Count > 0 ? Builders<GraphNode>.Filter.And(filters) : FilterDefinition<GraphNode>.Empty;
+        var filter = Builders<GraphNode>.Filter.And(filters);
 
         var total = await _nodes.CountDocumentsAsync(filter, cancellationToken: ct);
         var items = await _nodes
@@ -172,15 +187,10 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
 
     public async Task<List<EntitySearchDto>> SearchAsync(string q, string? type, string? continuity, string? realm, CancellationToken ct)
     {
-        var filters = new List<FilterDefinition<GraphNode>> { NameOrTitleFilter(q) };
+        var filters = new List<FilterDefinition<GraphNode>> { NameOrTitleFilter(q), NodeScopeFilter(continuity, realm) };
 
         if (!string.IsNullOrWhiteSpace(type))
             filters.Add(Builders<GraphNode>.Filter.Eq(n => n.Type, type));
-        if (ParseContinuityFilter(continuity) is { } cont)
-            filters.Add(Builders<GraphNode>.Filter.Eq(n => n.Continuity, cont));
-        if (realm is not null && Enum.TryParse<Realm>(realm, true, out var r))
-            filters.Add(Builders<GraphNode>.Filter.In(n => n.Realm, [r, Realm.Unknown]));
-
         return await _nodes
             .Find(Builders<GraphNode>.Filter.And(filters))
             .SortBy(n => n.Name)
@@ -217,18 +227,13 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
         if (string.IsNullOrWhiteSpace(q))
             return new List<EntitySearchDto>();
 
-        var continuityFilter = ParseContinuityFilter(continuity);
-        Realm? realmFilter = realm is not null && Enum.TryParse<Realm>(realm, true, out var r) ? r : null;
+        var scopeFilter = NodeScopeFilter(continuity, realm);
+        var nodeFilter = Builders<GraphNode>.Filter;
 
         // ── 1. Direct family-name matches ────────────────────────────────────
-        var directFilters = new List<FilterDefinition<GraphNode>> { Builders<GraphNode>.Filter.Eq(n => n.Type, "Family"), NameOrTitleFilter(q) };
-        if (continuityFilter is { } c1)
-            directFilters.Add(Builders<GraphNode>.Filter.Eq(n => n.Continuity, c1));
-        if (realmFilter is { } r1)
-            directFilters.Add(Builders<GraphNode>.Filter.In(n => n.Realm, [r1, Realm.Unknown]));
-
+        var nameFilter = NameOrTitleFilter(q) & scopeFilter;
         var direct = await _nodes
-            .Find(Builders<GraphNode>.Filter.And(directFilters))
+            .Find(nodeFilter.Eq(n => n.Type, "Family") & nameFilter)
             .SortBy(n => n.Name)
             .Limit(50)
             .Project(n => new EntitySearchDto
@@ -241,14 +246,8 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
             .ToListAsync(ct);
 
         // ── 2. Character-name matches → resolve to their families ────────────
-        var charFilters = new List<FilterDefinition<GraphNode>> { Builders<GraphNode>.Filter.Eq(n => n.Type, "Character"), NameOrTitleFilter(q) };
-        if (continuityFilter is { } c2)
-            charFilters.Add(Builders<GraphNode>.Filter.Eq(n => n.Continuity, c2));
-        if (realmFilter is { } r2)
-            charFilters.Add(Builders<GraphNode>.Filter.In(n => n.Realm, [r2, Realm.Unknown]));
-
         var matchedChars = await _nodes
-            .Find(Builders<GraphNode>.Filter.And(charFilters))
+            .Find(nodeFilter.Eq(n => n.Type, "Character") & nameFilter)
             .SortBy(n => n.Name)
             .Limit(60) // bounded so a generic name like "Skywalker" doesn't explode the family lookup
             .Project(n => new { n.PageId, n.Name })
@@ -267,14 +266,8 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
             if (edges.Count > 0)
             {
                 var familyIds = edges.Select(e => e.ToId).Distinct().ToList();
-                var famNodeFilters = new List<FilterDefinition<GraphNode>> { Builders<GraphNode>.Filter.In(n => n.PageId, familyIds), Builders<GraphNode>.Filter.Eq(n => n.Type, "Family") };
-                if (continuityFilter is { } c3)
-                    famNodeFilters.Add(Builders<GraphNode>.Filter.Eq(n => n.Continuity, c3));
-                if (realmFilter is { } r3)
-                    famNodeFilters.Add(Builders<GraphNode>.Filter.In(n => n.Realm, [r3, Realm.Unknown]));
-
                 var familyNodes = await _nodes
-                    .Find(Builders<GraphNode>.Filter.And(famNodeFilters))
+                    .Find(nodeFilter.In(n => n.PageId, familyIds) & nodeFilter.Eq(n => n.Type, "Family") & scopeFilter)
                     .Project(n => new
                     {
                         n.PageId,
@@ -357,7 +350,8 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
         // denormalises continuity, fromRealm, toRealm at Phase 5 ETL — push the global-filter
         // values straight into the $match instead of post-filtering in C#. Unknown values
         // always pass to preserve recall on legacy edges (matches QueryGraphAsync semantics).
-        var continuityBson = ParseContinuityFilter(continuity)?.ToString();
+        var selectedContinuity = ParseContinuityFilter(continuity);
+        var continuityBson = selectedContinuity?.ToString();
         Realm? realmFilter = null;
         if (!string.IsNullOrWhiteSpace(realm) && Enum.TryParse<Realm>(realm, true, out var rParsed))
             realmFilter = rParsed;
@@ -405,7 +399,7 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
         // legacy / unclassified nodes don't disappear when a filter is active.
         if (node is not null)
         {
-            if (continuityBson is not null && node.Continuity != Continuity.Unknown && node.Continuity.ToString() != continuityBson)
+            if (node.Continuity == ExcludedNodeContinuity(selectedContinuity))
                 return new EntityLabelsResult
                 {
                     Type = node.Type ?? string.Empty,
@@ -1011,7 +1005,7 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
             nodeIdsWithLabel = [.. matchingFromIds];
         }
 
-        var filters = new List<FilterDefinition<GraphNode>>();
+        var filters = new List<FilterDefinition<GraphNode>> { NodeScopeFilter(continuity, realm) };
 
         if (nodeIdsWithLabel is not null)
             filters.Add(Builders<GraphNode>.Filter.In(n => n.PageId, nodeIdsWithLabel));
@@ -1019,10 +1013,6 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
             filters.Add(Builders<GraphNode>.Filter.Eq(n => n.Type, type));
         if (!string.IsNullOrWhiteSpace(q))
             filters.Add(NameOrTitleFilter(q));
-        if (ParseContinuityFilter(continuity) is { } cont)
-            filters.Add(Builders<GraphNode>.Filter.Eq(n => n.Continuity, cont));
-        if (realm is not null && Enum.TryParse<Realm>(realm, true, out var r))
-            filters.Add(Builders<GraphNode>.Filter.In(n => n.Realm, [r, Realm.Unknown]));
         if (temporalOnly)
             filters.Add(Builders<GraphNode>.Filter.SizeGt(n => n.TemporalFacets, 0));
         // Calendar-aware temporal filter: if a calendar (galactic/real) is specified,
@@ -1053,7 +1043,7 @@ public partial class KnowledgeGraphQueryService(IMongoClient mongoClient, IOptio
                 filters.Add(Builders<GraphNode>.Filter.Lte(n => n.StartYear, yearTo.Value));
         }
 
-        var filter = filters.Count > 0 ? Builders<GraphNode>.Filter.And(filters) : FilterDefinition<GraphNode>.Empty;
+        var filter = Builders<GraphNode>.Filter.And(filters);
 
         var total = await _nodes.CountDocumentsAsync(filter, cancellationToken: ct);
 
